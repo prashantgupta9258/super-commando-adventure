@@ -1,0 +1,6 @@
+{
+  "name": "Super Commando Adventure",
+  "description": "A colorful 2D cartoon pixel-art run-and-gun action-adventure platformer combining platforming, shooting, jetpack combat, and giant boss battles across six connected worlds.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
