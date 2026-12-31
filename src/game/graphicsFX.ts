@@ -23,7 +23,7 @@ function seededRand(seed: number): number {
   return x - Math.floor(x);
 }
 
-/** Generate & cache a crisp 256x256 (Ultra) procedural diffuse + normal-lit + specular surface pattern. */
+/** Generate & cache a crisp 64x64 procedural diffuse + normal-lit + specular surface pattern. */
 export function getSurfacePattern(
   ctx: CanvasRenderingContext2D,
   biome: BiomeId,
@@ -34,14 +34,14 @@ export function getSurfacePattern(
   if (patternCache.has(key)) return patternCache.get(key) || null;
 
   if (typeof document === 'undefined') return null;
-  const size = currentQuality === 'ultra' ? 256 : 64;
+  const size = 64;
   const off = document.createElement('canvas');
   off.width = size;
   off.height = size;
   const octx = off.getContext('2d');
   if (!octx) return null;
 
-  const scale = size / 64;
+  const scale = 1;
 
   if (
     biome === 'military' ||
@@ -340,7 +340,7 @@ export function drawVolumetricLightShafts(
   if (currentQuality === 'performance') return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const rayCount = currentQuality === 'ultra' ? 6 : 3;
+  const rayCount = currentQuality === 'ultra' ? 3 : 2;
   for (let i = 0; i < rayCount; i++) {
     const phase = Math.sin(time * 0.38 + i * 1.3);
     const spread = (i - (rayCount - 1) / 2) * 165 + phase * 34;
@@ -430,7 +430,7 @@ export function drawAtmosphericFog(
   ctx.restore();
 }
 
-/** Dual-pass soft contact ambient-occlusion & directional penumbra ground shadow. */
+/** Single-pass soft contact ambient-occlusion ground shadow (fast & smooth at high FPS). */
 export function drawContactShadow(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -438,74 +438,40 @@ export function drawContactShadow(
   halfWidth: number,
   heightAboveGround: number
 ): void {
-  if (heightAboveGround > 220) return;
-  const t = Math.max(0, 1 - heightAboveGround / 220);
-
+  if (heightAboveGround > 210) return;
+  const t = Math.max(0, 1 - heightAboveGround / 210);
+  const rx = halfWidth * (0.65 + 0.35 * t);
+  const ry = Math.max(3, 6 * t);
   ctx.save();
-  // Wider directional soft penumbra
-  const penumbraRx = halfWidth * (0.8 + 0.45 * t);
-  const penumbraRy = Math.max(3.5, 7.5 * t);
-  ctx.globalAlpha = 0.28 * t;
-  const pg = ctx.createRadialGradient(cx + 3, groundY + 2, 1, cx + 3, groundY + 2, penumbraRx);
-  pg.addColorStop(0, 'rgba(5, 9, 18, 0.85)');
-  pg.addColorStop(0.65, 'rgba(5, 9, 18, 0.3)');
-  pg.addColorStop(1, 'rgba(5, 9, 18, 0)');
-  ctx.fillStyle = pg;
+  ctx.globalAlpha = 0.42 * t;
+  ctx.fillStyle = 'rgba(6, 10, 20, 0.85)';
   ctx.beginPath();
-  ctx.ellipse(cx + 3, groundY + 2, penumbraRx, penumbraRy, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Tight dark ambient-occlusion core directly under contact surface
-  const aoRx = halfWidth * (0.48 + 0.3 * t);
-  const aoRy = Math.max(2, 4.5 * t);
-  ctx.globalAlpha = 0.48 * t;
-  const aog = ctx.createRadialGradient(cx, groundY + 1, 0.5, cx, groundY + 1, aoRx);
-  aog.addColorStop(0, 'rgba(2, 6, 14, 0.96)');
-  aog.addColorStop(0.7, 'rgba(2, 6, 14, 0.42)');
-  aog.addColorStop(1, 'rgba(2, 6, 14, 0)');
-  ctx.fillStyle = aog;
-  ctx.beginPath();
-  ctx.ellipse(cx, groundY + 1, aoRx, aoRy, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 1.5, groundY + 1, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
-/** Multi-stage HDR bloom & emissive radial light glow around lasers, plasma, fire & neon. */
+/** Fast single-pass additive emissive radial glow (zero multi-gradient stacking lag). */
 export function drawEmissiveGlow(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   radius: number,
   color: string,
-  alpha = 0.48
+  alpha = 0.42
 ): void {
   if (currentQuality === 'performance') return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-
-  // Wide soft atmospheric bloom halo
-  const outer = ctx.createRadialGradient(x, y, Math.max(1, radius * 0.08), x, y, radius);
-  outer.addColorStop(0, color);
-  outer.addColorStop(0.4, color);
-  outer.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.globalAlpha = currentQuality === 'ultra' ? alpha : alpha * 0.7;
-  ctx.fillStyle = outer;
+  const g = ctx.createRadialGradient(x, y, Math.max(1, radius * 0.1), x, y, radius);
+  g.addColorStop(0, color);
+  g.addColorStop(0.5, color);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = currentQuality === 'ultra' ? alpha : alpha * 0.65;
+  ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fill();
-
-  // Hot white specular HDR core on Ultra quality
-  if (currentQuality === 'ultra' && radius >= 14) {
-    const coreR = radius * 0.34;
-    const core = ctx.createRadialGradient(x, y, 0.5, x, y, coreR);
-    core.addColorStop(0, 'rgba(255,255,255,0.68)');
-    core.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.globalAlpha = alpha * 0.75;
-    ctx.fillStyle = core;
-    ctx.beginPath();
-    ctx.arc(x, y, coreR, 0, Math.PI * 2);
-    ctx.fill();
-  }
   ctx.restore();
 }
 
@@ -687,10 +653,10 @@ export function drawInstancedForest(
   if (!spriteA || !spriteB) return;
 
   const parallax = layer === 'mid' ? 0.34 : 0.52;
-  const spacing = layer === 'mid' ? 88 : 112;
-  const alpha = layer === 'mid' ? 0.52 : 0.78;
-  const scaleBase = layer === 'mid' ? 0.82 : 1.08;
-  const count = Math.ceil(viewW / spacing) + 3;
+  const spacing = layer === 'mid' ? 132 : 148;
+  const alpha = layer === 'mid' ? 0.48 : 0.74;
+  const scaleBase = layer === 'mid' ? 0.85 : 1.08;
+  const count = Math.ceil(viewW / spacing) + 2;
   const scrollOffset = ((camX * parallax) % spacing + spacing) % spacing;
   const firstIdx = Math.floor((camX * parallax) / spacing) - 1;
 
@@ -699,20 +665,24 @@ export function drawInstancedForest(
   for (let i = 0; i < count; i++) {
     const worldIdx = firstIdx + i;
     const r = seededRand(worldIdx * 19.3 + (layer === 'mid' ? 11 : 73));
-    // Natural clearing gaps in desert palms
     if (kind === 'palm' && r < 0.38) continue;
 
-    const screenX = i * spacing - scrollOffset + (r - 0.5) * 38;
+    const screenX = i * spacing - scrollOffset + (r - 0.5) * 32;
     const treeScale = scaleBase * (0.78 + r * 0.44);
     const drawW = 96 * treeScale;
     const drawH = 148 * treeScale;
-    const sway = Math.sin(time * 1.15 + worldIdx * 0.9) * (layer === 'near' ? 0.032 : 0.018);
+    const img = r > 0.5 ? spriteA : spriteB;
 
-    ctx.save();
-    ctx.translate(screenX, baseY + 12);
-    ctx.rotate(sway);
-    ctx.drawImage(r > 0.5 ? spriteA : spriteB, -drawW * 0.5, -drawH, drawW, drawH);
-    ctx.restore();
+    if (currentQuality === 'ultra' && layer === 'near') {
+      const sway = Math.sin(time * 1.1 + worldIdx * 0.9) * 0.025;
+      ctx.save();
+      ctx.translate(screenX, baseY + 12);
+      ctx.rotate(sway);
+      ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, screenX - drawW * 0.5, baseY + 12 - drawH, drawW, drawH);
+    }
   }
   ctx.restore();
 }

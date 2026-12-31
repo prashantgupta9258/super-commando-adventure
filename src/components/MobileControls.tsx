@@ -151,10 +151,10 @@ function VirtualJoystick({
         if (pointerIdRef.current !== e.pointerId) return;
         resetStick();
       }}
-      className={`relative flex ${sizeClass} touch-none select-none items-center justify-center rounded-full border-2 shadow-[0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur-sm ${
+      className={`relative flex ${sizeClass} touch-none select-none items-center justify-center rounded-full border-2 shadow-[0_6px_18px_rgba(0,0,0,0.45)] ${
         isShoot
-          ? 'border-rose-400/75 bg-rose-950/45'
-          : 'border-sky-300/70 bg-slate-950/55'
+          ? 'border-rose-400/75 bg-rose-950/55'
+          : 'border-sky-300/70 bg-slate-950/65'
       }`}
     >
       <div className="pointer-events-none absolute inset-2.5 rounded-full border border-white/15" />

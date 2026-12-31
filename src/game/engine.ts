@@ -185,8 +185,8 @@ export class SuperCommandoEngine {
     gameAudio.setMuted(this.save.muted);
     // Adaptive default graphics quality: Ultra HD on PC, Balanced on mobile
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 900;
-    this.graphicsQuality = 'ultra';
-    setGraphicsQuality('ultra');
+    this.graphicsQuality = isMobile ? 'balanced' : 'ultra';
+    setGraphicsQuality(this.graphicsQuality);
 
     // Pre-allocate particle pool
     for (let i = 0; i < MAX_PARTICLES; i++) {
@@ -369,7 +369,7 @@ export class SuperCommandoEngine {
         ? 1
         : this.graphicsQuality === 'balanced'
         ? Math.min(rawDpr, 1.25)
-        : Math.min(rawDpr, cssW < 900 ? 1.35 : 1.75);
+        : Math.min(rawDpr, cssW < 900 ? 1.25 : 1.5);
     this.canvas.width = Math.max(1, Math.floor(cssW * dpr));
     this.canvas.height = Math.max(1, Math.floor(cssH * dpr));
     this.canvas.style.width = `${cssW}px`;
@@ -3449,12 +3449,15 @@ export class SuperCommandoEngine {
         ctx.ellipse(2, 0, pr.radius * 0.75, pr.radius * 0.34, 0, 0, Math.PI * 2);
         ctx.fill();
       } else if (pr.fromPlayer) {
-        // Iconic elongated glowing yellow-orange Metal Slug arcade tracer slug
+        // Ultra-fast elongated glowing yellow-orange Metal Slug tracer (zero radial gradient lag!)
         const ang = Math.atan2(pr.vy, pr.vx);
         const slugLen = Math.max(14, pr.radius * 3.1);
-        drawEmissiveGlow(ctx, pr.x, pr.y, pr.radius * 2.8, '#f59e0b', 0.38);
         ctx.translate(pr.x, pr.y);
         ctx.rotate(ang);
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.34)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, slugLen * 0.85, pr.radius * 1.9, 0, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = '#d97706';
         ctx.beginPath();
         ctx.ellipse(0, 0, slugLen * 0.62, pr.radius * 1.12, 0, 0, Math.PI * 2);
