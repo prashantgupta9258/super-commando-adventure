@@ -1577,7 +1577,9 @@ export class SuperCommandoEngine {
     }
 
     if (p.weapon === 'shotgun' || p.weapon === 'rocket' || p.weapon === 'plasma_blast' || p.weapon === 'missile') {
-      this.addShake(p.weapon === 'rocket' || p.weapon === 'missile' ? 5.5 : 4);
+      if (p.weapon === 'shotgun' || p.weapon === 'plasma_blast') {
+        this.addShake(4);
+      }
     }
     gameAudio.playShoot(p.weapon);
 
@@ -2597,7 +2599,26 @@ export class SuperCommandoEngine {
         });
       }
 
-      if (g.fuse <= 0) {
+      // Explode immediately on contact with any living enemy or active boss!
+      let hitTarget = false;
+      if (g.fromPlayer) {
+        for (const e of this.level.enemies) {
+          if (e.hp > 0 && rectsOverlap(gRect, e)) {
+            hitTarget = true;
+            break;
+          }
+        }
+        if (
+          !hitTarget &&
+          this.level.boss.active &&
+          !this.level.boss.defeated &&
+          rectsOverlap(gRect, this.level.boss)
+        ) {
+          hitTarget = true;
+        }
+      }
+
+      if (hitTarget || g.fuse <= 0) {
         this.triggerExplosion(g.x, g.y, g.blastRadius, g.damage, g.fromPlayer);
         this.grenades.splice(i, 1);
       }
@@ -2612,8 +2633,8 @@ export class SuperCommandoEngine {
     fromPlayer: boolean
   ): void {
     this.spawnExplosion(x, y, radius, '#f97316', true);
-    this.addShake(radius > 110 ? 11 : 7);
-    this.hitstopTimer = Math.max(this.hitstopTimer, 0.038);
+    // No camera vibration on bomb/rocket blasts
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.025);
     gameAudio.playExplosion(radius > 110);
 
     // Damage props (chain reaction barrels!)
@@ -3350,7 +3371,7 @@ export class SuperCommandoEngine {
           pgy - (this.player.y + this.player.h)
         );
       }
-      drawPlayer(ctx, this.player, this.time);
+      drawPlayer(ctx, this.player, this.time, this.input.down);
     }
 
     // Projectiles with velocity motion-blur streaks & additive emissive bloom

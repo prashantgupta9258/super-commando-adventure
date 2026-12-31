@@ -269,14 +269,206 @@ export function buildLevel(levelIndex: number): LevelData {
   const arenaLeft = width - 1020;
   const arenaRight = width - 80;
 
-  // --- GROUND SEGMENTS WITH VARIED GAPS ---
-  const segs: Array<[number, number]> = [
-    [0, 1080],
-    [1220, 920],
-    [2290, 980],
-    [3400, 180],
+  // --- 10 UNIQUE HAND-CRAFTED MAP LAYOUTS (Distinct ground, gaps, platforms & boss arenas) ---
+  interface MapLayout {
+    segs: Array<[number, number]>;
+    gaps: Array<[number, number]>;
+    elevated: Array<{
+      x: number;
+      y: number;
+      w: number;
+      h?: number;
+      style?: Platform['style'];
+      crumble?: boolean;
+      moving?: { dx: number; dy: number; speed: number; phase: number };
+    }>;
+    arenaLedges: Array<[number, number, number]>; // [offsetFromArenaLeft, y, width]
+  }
+
+  const mapLayouts: MapLayout[] = [
+    // Stage 1: Jungle Adventure — lush canopy bridges & balanced ruins
+    {
+      segs: [[0, 1080], [1220, 920], [2290, 980], [3400, 180]],
+      gaps: [[1080, 140], [2140, 150], [3270, 130]],
+      elevated: [
+        { x: 320, y: 475, w: 210, style: 'brick' },
+        { x: 640, y: 390, w: 190, style: 'bridge' },
+        { x: 910, y: 450, w: 150, style: 'moving', moving: { dx: 0, dy: -115, speed: 1.5, phase: 0 } },
+        { x: 1095, y: 500, w: 110, style: 'bridge', crumble: true },
+        { x: 1370, y: 440, w: 240 },
+        { x: 1710, y: 340, w: 210, style: 'bridge' },
+        { x: 2040, y: 465, w: 140, style: 'moving', moving: { dx: 170, dy: -45, speed: 1.35, phase: 1.2 } },
+        { x: 2410, y: 455, w: 250 },
+        { x: 2770, y: 335, w: 210, style: 'bridge' },
+        { x: 3090, y: 430, w: 170, style: 'moving', moving: { dx: 110, dy: 0, speed: 1.65, phase: 0.4 } },
+        { x: 1850, y: 205, w: 240, style: 'brick' },
+      ],
+      arenaLedges: [[80, 460, 180], [410, 385, 190], [700, 460, 180]],
+    },
+    // Stage 2: Desert Storm — stepped sandstone dune islands & wide aerial gaps
+    {
+      segs: [[0, 820], [990, 620], [1780, 740], [2690, 640], [3440, 140]],
+      gaps: [[820, 170], [1610, 170], [2520, 170], [3330, 110]],
+      elevated: [
+        { x: 240, y: 490, w: 180, style: 'brick' },
+        { x: 470, y: 410, w: 180, style: 'brick' },
+        { x: 830, y: 465, w: 130, style: 'bridge', crumble: true },
+        { x: 1120, y: 350, w: 260, style: 'bridge' },
+        { x: 1460, y: 440, w: 140, style: 'moving', moving: { dx: 140, dy: -90, speed: 1.45, phase: 0.3 } },
+        { x: 1880, y: 470, w: 220, style: 'brick' },
+        { x: 2140, y: 380, w: 220, style: 'brick' },
+        { x: 2390, y: 290, w: 200, style: 'bridge' },
+        { x: 2800, y: 425, w: 260 },
+        { x: 3130, y: 335, w: 160, style: 'moving', moving: { dx: 120, dy: 0, speed: 1.8, phase: 0.9 } },
+      ],
+      arenaLedges: [[120, 420, 220], [600, 420, 220]],
+    },
+    // Stage 3: Military Base — fortified steel bunker decks & long highway run
+    {
+      segs: [[0, 1420], [1560, 1180], [2880, 700]],
+      gaps: [[1420, 140], [2740, 140]],
+      elevated: [
+        { x: 280, y: 455, w: 320, style: 'steel' },
+        { x: 690, y: 385, w: 320, style: 'steel' },
+        { x: 1100, y: 315, w: 260, style: 'steel' },
+        { x: 1410, y: 430, w: 150, style: 'moving', moving: { dx: 0, dy: -130, speed: 1.7, phase: 0.2 } },
+        { x: 1680, y: 465, w: 360, style: 'steel' },
+        { x: 2120, y: 360, w: 280, style: 'steel' },
+        { x: 2480, y: 465, w: 200, style: 'bridge', crumble: true },
+        { x: 2960, y: 410, w: 240, style: 'steel' },
+        { x: 3260, y: 320, w: 200, style: 'steel' },
+      ],
+      arenaLedges: [[40, 470, 260], [340, 345, 260], [640, 470, 260]],
+    },
+    // Stage 4: Snow Peaks — alpine leap islands & high gliding lifts
+    {
+      segs: [[0, 720], [870, 520], [1540, 560], [2260, 520], [2940, 640]],
+      gaps: [[720, 150], [1390, 150], [2100, 160], [2780, 160]],
+      elevated: [
+        { x: 260, y: 450, w: 190, style: 'ice' },
+        { x: 520, y: 345, w: 170, style: 'ice' },
+        { x: 750, y: 430, w: 110, style: 'bridge', crumble: true },
+        { x: 980, y: 380, w: 240, style: 'ice' },
+        { x: 1320, y: 440, w: 160, style: 'moving', moving: { dx: 120, dy: -110, speed: 1.55, phase: 0.5 } },
+        { x: 1660, y: 320, w: 260, style: 'ice' },
+        { x: 1980, y: 470, w: 130, style: 'bridge', crumble: true },
+        { x: 2360, y: 390, w: 240, style: 'ice' },
+        { x: 2660, y: 295, w: 180, style: 'moving', moving: { dx: 160, dy: 0, speed: 1.6, phase: 1.1 } },
+        { x: 3040, y: 420, w: 240, style: 'ice' },
+      ],
+      arenaLedges: [[160, 360, 160], [390, 465, 160], [620, 360, 160]],
+    },
+    // Stage 5: Iron Fortress — vertical ramparts & twin skywalk corridors
+    {
+      segs: [[0, 960], [1120, 820], [2100, 820], [3080, 500]],
+      gaps: [[960, 160], [1940, 160], [2920, 160]],
+      elevated: [
+        { x: 220, y: 470, w: 220, style: 'dark_steel' },
+        { x: 500, y: 365, w: 220, style: 'dark_steel' },
+        { x: 760, y: 260, w: 220, style: 'dark_steel' },
+        { x: 1180, y: 470, w: 260, style: 'dark_steel' },
+        { x: 1520, y: 345, w: 260, style: 'dark_steel' },
+        { x: 1910, y: 420, w: 160, style: 'moving', moving: { dx: 0, dy: -155, speed: 1.75, phase: 0 } },
+        { x: 2180, y: 290, w: 300, style: 'bridge' },
+        { x: 2560, y: 410, w: 260, style: 'dark_steel' },
+        { x: 2930, y: 480, w: 140, style: 'bridge', crumble: true },
+        { x: 3180, y: 375, w: 260, style: 'dark_steel' },
+      ],
+      arenaLedges: [[60, 430, 170], [290, 330, 170], [520, 330, 170], [740, 430, 170]],
+    },
+    // Stage 6: Crystal Cave — staggered underground shelves & narrow gaps
+    {
+      segs: [[0, 1180], [1310, 680], [2120, 680], [2930, 650]],
+      gaps: [[1180, 130], [1990, 130], [2800, 130]],
+      elevated: [
+        { x: 260, y: 440, w: 200, style: 'brick' },
+        { x: 540, y: 320, w: 280, style: 'bridge' },
+        { x: 900, y: 415, w: 190, style: 'brick' },
+        { x: 1180, y: 495, w: 120, style: 'bridge', crumble: true },
+        { x: 1420, y: 375, w: 240, style: 'moving', moving: { dx: 130, dy: -55, speed: 1.5, phase: 0.7 } },
+        { x: 1760, y: 265, w: 260, style: 'brick' },
+        { x: 2220, y: 465, w: 260 },
+        { x: 2540, y: 350, w: 220, style: 'bridge' },
+        { x: 3020, y: 455, w: 280 },
+      ],
+      arenaLedges: [[100, 480, 200], [360, 360, 220], [660, 480, 200]],
+    },
+    // Stage 7: Lava Volcano — rapid magma-crossing stepping stones & crumble bridges
+    {
+      segs: [[0, 680], [830, 460], [1440, 460], [2060, 460], [2680, 460], [3290, 290]],
+      gaps: [[680, 150], [1290, 150], [1900, 160], [2520, 160], [3140, 150]],
+      elevated: [
+        { x: 240, y: 455, w: 200, style: 'lava_rock' },
+        { x: 690, y: 485, w: 120, style: 'bridge', crumble: true },
+        { x: 920, y: 365, w: 220, style: 'lava_rock' },
+        { x: 1270, y: 440, w: 150, style: 'moving', moving: { dx: 0, dy: -135, speed: 1.9, phase: 0.1 } },
+        { x: 1540, y: 390, w: 220, style: 'lava_rock' },
+        { x: 1890, y: 480, w: 140, style: 'bridge', crumble: true },
+        { x: 2150, y: 330, w: 240, style: 'lava_rock' },
+        { x: 2510, y: 430, w: 150, style: 'moving', moving: { dx: 120, dy: -65, speed: 1.85, phase: 0.8 } },
+        { x: 2770, y: 395, w: 220, style: 'lava_rock' },
+        { x: 3140, y: 470, w: 130, style: 'bridge', crumble: true },
+      ],
+      arenaLedges: [[130, 420, 150], [380, 310, 180], [660, 420, 150]],
+    },
+    // Stage 8: Alien Spaceship — multi-tier floating energy decks & horizontal shuttles
+    {
+      segs: [[0, 900], [1080, 520], [1780, 520], [2480, 520], [3180, 400]],
+      gaps: [[900, 180], [1600, 180], [2300, 180], [3000, 180]],
+      elevated: [
+        { x: 220, y: 465, w: 280, style: 'alien' },
+        { x: 560, y: 330, w: 280, style: 'alien' },
+        { x: 920, y: 410, w: 160, style: 'moving', moving: { dx: 150, dy: 0, speed: 1.9, phase: 0 } },
+        { x: 1180, y: 295, w: 260, style: 'alien' },
+        { x: 1620, y: 445, w: 150, style: 'moving', moving: { dx: 0, dy: -155, speed: 1.85, phase: 0.6 } },
+        { x: 1880, y: 360, w: 280, style: 'alien' },
+        { x: 2320, y: 465, w: 140, style: 'bridge', crumble: true },
+        { x: 2560, y: 320, w: 260, style: 'alien' },
+        { x: 3000, y: 420, w: 160, style: 'moving', moving: { dx: 140, dy: -45, speed: 2.0, phase: 1.3 } },
+      ],
+      arenaLedges: [[80, 355, 220], [380, 465, 220], [660, 355, 220]],
+    },
+    // Stage 9: Dark Base — stealth corridors with long sniper walkways
+    {
+      segs: [[0, 1280], [1440, 1020], [2620, 960]],
+      gaps: [[1280, 160], [2460, 160]],
+      elevated: [
+        { x: 280, y: 475, w: 240, style: 'dark_steel' },
+        { x: 600, y: 390, w: 340, style: 'dark_steel' },
+        { x: 1000, y: 285, w: 240, style: 'dark_steel' },
+        { x: 1290, y: 440, w: 130, style: 'bridge', crumble: true },
+        { x: 1540, y: 440, w: 320, style: 'dark_steel' },
+        { x: 1940, y: 330, w: 280, style: 'moving', moving: { dx: 120, dy: 0, speed: 1.9, phase: 0.4 } },
+        { x: 2320, y: 465, w: 120, style: 'bridge', crumble: true },
+        { x: 2740, y: 410, w: 300, style: 'dark_steel' },
+        { x: 3120, y: 305, w: 280, style: 'dark_steel' },
+      ],
+      arenaLedges: [[60, 455, 200], [370, 300, 200], [680, 455, 200]],
+    },
+    // Stage 10: Final World — grand citadel gauntlet with triple-tier decks
+    {
+      segs: [[0, 760], [920, 620], [1700, 620], [2480, 620], [3260, 320]],
+      gaps: [[760, 160], [1540, 160], [2320, 160], [3100, 160]],
+      elevated: [
+        { x: 200, y: 475, w: 200, style: 'alien' },
+        { x: 450, y: 360, w: 200, style: 'alien' },
+        { x: 750, y: 430, w: 150, style: 'moving', moving: { dx: 120, dy: -110, speed: 2.0, phase: 0 } },
+        { x: 1020, y: 290, w: 260, style: 'dark_steel' },
+        { x: 1360, y: 410, w: 200, style: 'bridge', crumble: true },
+        { x: 1780, y: 465, w: 240, style: 'alien' },
+        { x: 2080, y: 335, w: 240, style: 'dark_steel' },
+        { x: 2460, y: 440, w: 150, style: 'moving', moving: { dx: 0, dy: -150, speed: 2.1, phase: 0.9 } },
+        { x: 2680, y: 280, w: 280, style: 'alien' },
+        { x: 3060, y: 430, w: 180, style: 'bridge', crumble: true },
+      ],
+      arenaLedges: [[40, 470, 170], [240, 345, 170], [440, 240, 170], [640, 345, 170], [790, 470, 150]],
+    },
   ];
-  segs.forEach(([sx, sw], idx) => {
+
+  const layout = mapLayouts[clamped] || mapLayouts[0];
+
+  // --- UNIQUE GROUND SEGMENTS ---
+  layout.segs.forEach(([sx, sw], idx) => {
     platforms.push({
       id: `g_${idx}`,
       x: sx,
@@ -296,7 +488,7 @@ export function buildLevel(levelIndex: number): LevelData {
     style: gStyle,
   });
 
-  // Biome-specific hazards scaled cleanly for 20X HP
+  // Biome-specific hazards aligned cleanly to each level's unique gaps
   const gapKind: HazardZone['kind'] =
     biome === 'lava' || biome === 'cave'
       ? 'lava'
@@ -306,11 +498,17 @@ export function buildLevel(levelIndex: number): LevelData {
       ? 'spikes'
       : 'pit';
 
-  hazards.push(
-    { id: 'hz_1', x: 1080, y: floorY + 72, w: 140, h: 48, kind: gapKind, damage: gapKind === 'pit' ? 9999 : 140 },
-    { id: 'hz_2', x: 2140, y: floorY + 72, w: 150, h: 48, kind: gapKind, damage: gapKind === 'pit' ? 9999 : 140 },
-    { id: 'hz_3', x: 3270, y: floorY + 72, w: 130, h: 48, kind: gapKind, damage: gapKind === 'pit' ? 9999 : 140 }
-  );
+  layout.gaps.forEach(([gx, gw], idx) => {
+    hazards.push({
+      id: `hz_${idx + 1}`,
+      x: gx,
+      y: floorY + 72,
+      w: gw,
+      h: 48,
+      kind: gapKind,
+      damage: gapKind === 'pit' ? 9999 : 140,
+    });
+  });
 
   if (
     biome === 'military' ||
@@ -320,18 +518,20 @@ export function buildLevel(levelIndex: number): LevelData {
     biome === 'dark_base' ||
     biome === 'final_world'
   ) {
+    const spikeSeg = layout.segs[1] || layout.segs[0];
     hazards.push({
       id: 'hz_s1',
-      x: 1540,
+      x: spikeSeg[0] + Math.round(spikeSeg[1] * 0.42),
       y: floorY - 18,
       w: 68,
       h: 18,
       kind: biome === 'lava' ? 'lava' : 'spikes',
       damage: 110,
     });
+    const spikeSeg2 = layout.segs[Math.min(2, layout.segs.length - 1)];
     hazards.push({
       id: 'hz_s2',
-      x: 2740,
+      x: spikeSeg2[0] + Math.round(spikeSeg2[1] * 0.55),
       y: floorY - 18,
       w: 72,
       h: 18,
@@ -340,24 +540,42 @@ export function buildLevel(levelIndex: number): LevelData {
     });
   }
 
-  // --- ELEVATED PLATFORMS, MOVING LIFTS & BOSS ARENA PLATFORMS ---
-  platforms.push(
-    { id: 'p_1', x: 320, y: 475, w: 210, h: 28, style: 'brick', oneWay: true },
-    { id: 'p_2', x: 640, y: 390, w: 190, h: 26, style: 'bridge', oneWay: true },
-    { id: 'p_3', x: 910, y: 450, w: 150, h: 26, style: 'moving', isMoving: true, originX: 910, originY: 450, moveDx: 0, moveDy: -115, moveSpeed: 1.5 + clamped * 0.05, phase: 0, oneWay: true },
-    { id: 'p_4', x: 1095, y: 500, w: 110, h: 22, style: 'bridge', oneWay: true, crumble: true, crumbleTimer: 0, respawnTimer: 0 },
-    { id: 'p_5', x: 1370, y: 440, w: 240, h: 28, style: gStyle, oneWay: true },
-    { id: 'p_6', x: 1710, y: 340, w: 210, h: 26, style: 'bridge', oneWay: true },
-    { id: 'p_7', x: 2040, y: 465, w: 140, h: 24, style: 'moving', isMoving: true, originX: 2040, originY: 465, moveDx: 170, moveDy: -45, moveSpeed: 1.35 + clamped * 0.04, phase: 1.2, oneWay: true },
-    { id: 'p_8', x: 2410, y: 455, w: 250, h: 28, style: gStyle, oneWay: true },
-    { id: 'p_9', x: 2770, y: 335, w: 210, h: 26, style: 'bridge', oneWay: true },
-    { id: 'p_10', x: 3090, y: 430, w: 170, h: 26, style: 'moving', isMoving: true, originX: 3090, originY: 430, moveDx: 110, moveDy: 0, moveSpeed: 1.65, phase: 0.4, oneWay: true },
-    { id: 'p_high', x: 1850, y: 205, w: 240, h: 26, style: 'brick', oneWay: true },
-    // Boss arena high tactical ledges
-    { id: 'p_ba1', x: arenaLeft + 80, y: 460, w: 180, h: 24, style: 'bridge', oneWay: true },
-    { id: 'p_ba2', x: arenaLeft + 410, y: 385, w: 190, h: 24, style: 'bridge', oneWay: true },
-    { id: 'p_ba3', x: arenaLeft + 700, y: 460, w: 180, h: 24, style: 'bridge', oneWay: true }
-  );
+  // --- UNIQUE ELEVATED PLATFORMS, MOVING LIFTS & BOSS ARENA LEDGES ---
+  layout.elevated.forEach((ep, idx) => {
+    platforms.push({
+      id: `p_${idx + 1}`,
+      x: ep.x,
+      y: ep.y,
+      w: ep.w,
+      h: ep.h ?? 26,
+      style: ep.style ?? gStyle,
+      oneWay: true,
+      ...(ep.crumble ? { crumble: true, crumbleTimer: 0, respawnTimer: 0 } : {}),
+      ...(ep.moving
+        ? {
+            isMoving: true,
+            originX: ep.x,
+            originY: ep.y,
+            moveDx: ep.moving.dx,
+            moveDy: ep.moving.dy,
+            moveSpeed: ep.moving.speed,
+            phase: ep.moving.phase,
+          }
+        : {}),
+    });
+  });
+
+  layout.arenaLedges.forEach(([ox, ly, lw], idx) => {
+    platforms.push({
+      id: `p_ba${idx + 1}`,
+      x: arenaLeft + ox,
+      y: ly,
+      w: lw,
+      h: 24,
+      style: gStyle,
+      oneWay: true,
+    });
+  });
 
   // --- BONUS ? BLOCKS ---
   blocks.push(
@@ -607,6 +825,89 @@ export function buildLevel(levelIndex: number): LevelData {
     });
   }
   decorations.push({ x: arenaLeft - 190, y: floorY, kind: 'warning_sign', scale: 1 });
+
+  // --- 100% GROUND-LOCK SANITIZER: Snap every floor-level object onto solid ground so NOTHING floats over gaps ---
+  const solidSegs: Array<[number, number]> = [...layout.segs, [3580, width - 3500]];
+  const snapXToGround = (x: number, w: number, margin = 16): number => {
+    for (const [sx, sw] of solidSegs) {
+      if (x >= sx + margin && x + w <= sx + sw - margin) return x;
+    }
+    let bestX = x;
+    let bestDist = Infinity;
+    for (const [sx, sw] of solidSegs) {
+      const clampedX = Math.max(sx + margin, Math.min(sx + sw - w - margin, x));
+      const d = Math.abs(clampedX - x);
+      if (d < bestDist) {
+        bestDist = d;
+        bestX = clampedX;
+      }
+    }
+    return bestX;
+  };
+  const findSegForX = (cx: number): [number, number] => {
+    for (const seg of solidSegs) {
+      if (cx >= seg[0] && cx <= seg[0] + seg[1]) return seg;
+    }
+    let best = solidSegs[0];
+    let bestDist = Infinity;
+    for (const seg of solidSegs) {
+      const d = Math.abs(seg[0] + seg[1] * 0.5 - cx);
+      if (d < bestDist) {
+        bestDist = d;
+        best = seg;
+      }
+    }
+    return best;
+  };
+
+  for (const sp of springs) {
+    sp.x = snapXToGround(sp.x, sp.w, 18);
+  }
+  let snappedSecretInX = pipeEntranceX;
+  for (const pi of pipes) {
+    if (pi.isBonusExit) continue;
+    pi.x = snapXToGround(pi.x, pi.w, 24);
+    if (pi.isBonusEntrance) snappedSecretInX = pi.x;
+    else pi.targetX = pi.x;
+  }
+  for (const pi of pipes) {
+    if (pi.isBonusExit) {
+      const outSeg = findSegForX(snappedSecretInX + 95);
+      pi.targetX = Math.max(outSeg[0] + 24, Math.min(outSeg[0] + outSeg[1] - 54, snappedSecretInX + 95));
+      pi.targetY = floorY - 70;
+    }
+  }
+  for (const cp of checkpoints) {
+    cp.x = snapXToGround(cp.x - 16, 32, 24) + 16;
+  }
+  for (const prop of props) {
+    if (Math.abs(prop.y + prop.h - floorY) < 8) {
+      prop.x = snapXToGround(prop.x, prop.w, 16);
+    }
+  }
+  for (const pr of prisoners) {
+    if (Math.abs(pr.y + pr.h - floorY) < 8) {
+      pr.x = snapXToGround(pr.x, pr.w, 16);
+    }
+  }
+  for (const e of enemies) {
+    if (e.kind !== 'drone' && Math.abs(e.y + e.h - floorY) < 10) {
+      e.x = snapXToGround(e.x, e.w, 20);
+      const seg = findSegForX(e.x + e.w * 0.5);
+      e.patrolMinX = Math.max(seg[0] + 18, e.patrolMinX);
+      e.patrolMaxX = Math.min(seg[0] + seg[1] - e.w - 18, e.patrolMaxX);
+    }
+  }
+  for (const d of decorations) {
+    if (Math.abs(d.y - floorY) < 6) {
+      d.x = snapXToGround(d.x - 20, 40, 22) + 20;
+    }
+  }
+  for (const hz of hazards) {
+    if (hz.kind !== 'pit' && Math.abs(hz.y + hz.h - floorY) < 8) {
+      hz.x = snapXToGround(hz.x, hz.w, 14);
+    }
+  }
 
   // --- 10 UNIQUE BOSSES ---
   const bossDefs: Array<{ kind: BossKind; name: string; sub: string; hp: number; dmg: number }> = [

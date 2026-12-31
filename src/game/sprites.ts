@@ -1159,7 +1159,12 @@ export function drawDecoration(ctx: CanvasRenderingContext2D, d: Decoration, tim
   ctx.restore();
 }
 
-export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: number): void {
+export function drawPlayer(
+  ctx: CanvasRenderingContext2D,
+  p: PlayerState,
+  time: number,
+  crouching = false
+): void {
   if (p.dead && p.respawnTimer <= 0.1) return;
   if (p.invulnTimer > 0 && Math.floor(time * 18) % 2 === 0 && !p.dead) {
     ctx.save();
@@ -1215,11 +1220,41 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: 
   }
 
   const flash = p.hurtTimer > 0.08;
-  const moving = Math.abs(p.vx) > 25 && p.grounded;
-  const legSwing = moving ? Math.sin(p.runCycle * 14) * 9 : 0;
+  const moving = Math.abs(p.vx) > 25 && p.grounded && !crouching;
+  const isCrouch = crouching && p.grounded && !p.jetpacking && !p.dead;
+  const isAscending = !p.grounded && !p.jetpacking && p.vy < -60;
+  const isFalling = !p.grounded && !p.jetpacking && p.vy > 60;
+
+  // Dynamic leg pose across Run, Jump (tuck vs landing brace), Fly (trailing sweep), and Crouch
+  const legSwing = isCrouch
+    ? 4
+    : p.jetpacking
+    ? -7 + Math.sin(time * 18) * 2
+    : isAscending
+    ? 8
+    : isFalling
+    ? -5
+    : moving
+    ? Math.sin(p.runCycle * 14) * 10
+    : 0;
+
+  // Dynamic body pitch tilt: forward flight lean, jump tuck, shooting recoil kickback, run lean
+  const flightTilt = p.jetpacking
+    ? Math.max(-0.24, Math.min(0.32, (p.vx * p.facing) / 620))
+    : 0;
+  const runLean = moving ? 0.065 : 0;
+  const jumpPitch = isAscending ? -0.08 : isFalling ? 0.07 : 0;
+  const recoilLean = p.recoilOffset > 0.2 ? -Math.min(0.14, p.recoilOffset * 0.022) : 0;
+  const bodyTilt = flightTilt + runLean + jumpPitch + recoilLean;
+  const bodyDropY = isCrouch ? 9 : p.jetpacking ? Math.sin(time * 14) * 1.8 : 0;
 
   ctx.save();
   ctx.scale(p.facing, 1);
+  ctx.translate(0, bodyDropY);
+  if (isCrouch) {
+    ctx.scale(1.06, 0.8);
+  }
+  ctx.rotate(bodyTilt);
 
   // Twin cylindrical titanium Jetpack with brushed specular shading
   if (flash) {
@@ -1518,13 +1553,13 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: 
 
   ctx.restore();
 
-  // Dynamic aiming arm & weapon (rotates cleanly toward aimAngle)
+  // Dynamic aiming arm & weapon (rotates cleanly toward aimAngle & lowers smoothly while crouching)
   const localAim = p.facing === 1 ? p.aimAngle : Math.PI - p.aimAngle;
   ctx.save();
-  ctx.translate(p.facing * 2, -26);
+  ctx.translate(p.facing * 2, isCrouch ? -18 : -26 + bodyDropY * 0.6);
   ctx.scale(p.facing, 1);
   ctx.rotate(localAim);
-  ctx.translate(-p.recoilOffset, 0);
+  ctx.translate(-p.recoilOffset * 1.25, 0);
 
   if (p.throwAnimTimer > 0) {
     ctx.fillStyle = '#fdba74';
