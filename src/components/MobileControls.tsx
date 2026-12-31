@@ -36,13 +36,13 @@ export interface CustomControlPrefs {
 }
 
 export const DEFAULT_POSITIONS: Record<ControlElementId, ControlPos> = {
-  moveStick: { x: 12, y: 78 },
-  fly: { x: 24, y: 82 },
-  shootStick: { x: 88, y: 78 },
-  jump: { x: 88, y: 55 },
-  weapon: { x: 74, y: 82 },
-  grenade: { x: 66, y: 82 },
-  special: { x: 58, y: 82 },
+  moveStick: { x: 10, y: 76 },
+  fly: { x: 22, y: 82 },
+  shootStick: { x: 90, y: 76 },
+  jump: { x: 90, y: 45 },
+  weapon: { x: 76, y: 83 },
+  grenade: { x: 66, y: 83 },
+  special: { x: 56, y: 83 },
 };
 
 export const DEFAULT_CUSTOM_CONTROLS: CustomControlPrefs = {
@@ -202,17 +202,17 @@ function VirtualJoystick({
 function getSizes(scale: CustomControlPrefs['scale']) {
   const stickSize =
     scale === 'small'
-      ? 'h-20 w-20 sm:h-22 sm:w-22'
+      ? 'h-16 w-16 sm:h-18 sm:w-18 md:h-20 md:w-20'
       : scale === 'large'
-      ? 'h-28 w-28 sm:h-32 sm:w-32'
-      : 'h-22 w-22 sm:h-26 sm:w-26 md:h-28 md:w-28';
+      ? 'h-24 w-24 sm:h-28 sm:w-28 md:h-30 md:w-30'
+      : 'h-18 w-18 sm:h-22 sm:w-22 md:h-24 md:w-24';
 
   const knobSize =
     scale === 'small'
-      ? 'h-8 w-8 sm:h-9 sm:w-9'
+      ? 'h-7 w-7 sm:h-8 sm:w-8'
       : scale === 'large'
-      ? 'h-12 w-12 sm:h-14 sm:w-14'
-      : 'h-9 w-9 sm:h-11 sm:w-11 md:h-12 md:w-12';
+      ? 'h-10 w-10 sm:h-12 sm:w-12'
+      : 'h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10';
 
   return { stickSize, knobSize };
 }

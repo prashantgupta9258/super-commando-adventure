@@ -2,6 +2,7 @@ import {
   Coins,
   Flame,
   Heart,
+  Maximize2,
   Pause,
   Shield,
   Sparkles,
@@ -16,6 +17,7 @@ interface HudOverlayProps {
   hud: HudSnapshot;
   onPause: () => void;
   onToggleMute: () => void;
+  onToggleFullscreen: () => void;
   onSelectWeapon: (id: WeaponId) => void;
   onTriggerSpecial: () => void;
 }
@@ -24,6 +26,7 @@ export function HudOverlay({
   hud,
   onPause,
   onToggleMute,
+  onToggleFullscreen,
   onSelectWeapon,
   onTriggerSpecial,
 }: HudOverlayProps) {
@@ -46,18 +49,16 @@ export function HudOverlay({
 
       {/* Top Perimeter Bar */}
       <div className="relative z-20 flex items-start justify-between gap-1.5 sm:gap-2">
-        {/* Top-Left: 5X Health Bar & Jetpack Fuel */}
-        <div className="flex max-w-[56%] flex-col gap-0.5 rounded-lg border-2 border-[#131926] bg-slate-950/82 px-2 py-1 text-white shadow-[0_3px_0_rgba(19,25,38,0.85)] sm:max-w-none sm:gap-1 sm:px-3 sm:py-1.5">
-          {/* 5X Health Bar with smooth trailing damage bar */}
-          <div className="flex items-center gap-1 sm:gap-2">
-            <Heart className="h-3.5 w-3.5 shrink-0 fill-rose-500 text-rose-500 sm:h-4 sm:w-4" />
-            <div className="relative h-2.5 w-20 overflow-hidden rounded-sm border border-slate-700 bg-slate-900 sm:h-3.5 sm:w-36 md:w-44">
-              {/* Trailing white/rose damage drain indicator */}
+        {/* Top-Left: Compact 10X Health Bar & Jetpack Fuel */}
+        <div className="flex shrink-0 flex-col gap-0.5 rounded-lg border-2 border-[#131926] bg-slate-950/82 px-2 py-1 text-white shadow-[0_3px_0_rgba(19,25,38,0.85)] sm:px-2.5 sm:py-1.5">
+          {/* 10X Health Bar */}
+          <div className="flex items-center gap-1 sm:gap-1.5">
+            <Heart className="h-3 w-3 shrink-0 fill-rose-500 text-rose-500 sm:h-3.5 sm:w-3.5" />
+            <div className="relative h-2.5 w-16 overflow-hidden rounded-sm border border-slate-700 bg-slate-900 sm:h-3 sm:w-28 md:w-36">
               <div
                 className="absolute inset-y-0 left-0 bg-rose-200/85"
                 style={{ width: `${trailPct}%` }}
               />
-              {/* Active HP bar */}
               <div
                 className={`relative h-full transition-[width] duration-75 ${
                   hpPct > 55
@@ -69,19 +70,19 @@ export function HudOverlay({
                 style={{ width: `${hpPct}%` }}
               />
             </div>
-            <span className="font-hud-mono min-w-[52px] text-right text-[9px] font-bold text-slate-100 sm:min-w-[74px] sm:text-xs">
-              {hud.hp}/{hud.maxHp}
+            <span className="font-hud-mono text-right text-[9px] font-bold text-slate-100 sm:text-[10px]">
+              {hud.hp}
             </span>
           </div>
 
           {/* Jetpack Fuel Bar */}
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex items-center gap-1 sm:gap-1.5">
             <Flame
               className={`h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5 ${
                 hud.jetpackOverheat ? 'text-rose-400' : 'fill-amber-400 text-amber-400'
               }`}
             />
-            <div className="relative h-2 w-20 overflow-hidden rounded-sm border border-slate-700 bg-slate-900 sm:h-2.5 sm:w-36 md:w-44">
+            <div className="relative h-2 w-16 overflow-hidden rounded-sm border border-slate-700 bg-slate-900 sm:h-2.5 sm:w-28 md:w-36">
               <div
                 className={`h-full transition-[width] duration-75 ${
                   hud.jetpackOverheat ? 'bg-rose-500' : 'bg-amber-400'
@@ -89,15 +90,15 @@ export function HudOverlay({
                 style={{ width: `${fuelPct}%` }}
               />
             </div>
-            <span className="font-hud-mono min-w-[52px] text-right text-[9px] font-bold text-amber-200 sm:min-w-[74px] sm:text-[11px]">
-              FUEL {hud.fuel}%
+            <span className="font-hud-mono text-right text-[9px] font-bold text-amber-200 sm:text-[10px]">
+              {hud.fuel}%
             </span>
           </div>
 
-          {/* Lives, 5X HP label & Active Buffs */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px] font-bold sm:text-[11px]">
+          {/* Lives, 10X HP label & Active Buffs */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0 text-[9px] font-bold sm:text-[10px]">
             <span className="font-hud-mono text-rose-300">LIVES ∞</span>
-            <span className="font-hud-mono hidden text-emerald-300 sm:inline">10× HP</span>
+            <span className="font-hud-mono hidden text-emerald-300 md:inline">10× HP</span>
             {hud.shieldActive && (
               <span className="flex items-center gap-0.5 text-sky-300">
                 <Shield className="h-2.5 w-2.5 sm:h-3 sm:w-3" /> SHIELD
@@ -109,8 +110,8 @@ export function HudOverlay({
           </div>
         </div>
 
-        {/* Top-Center: Stage Name & Progress / Boss Bar */}
-        <div className="hidden flex-1 flex-col items-center px-2 sm:flex">
+        {/* Top-Center: Stage Name & Progress / Boss Bar (hidden on narrow mobile so Pause never overflows!) */}
+        <div className="hidden min-w-0 flex-1 flex-col items-center px-2 lg:flex">
           <div className="flex items-center gap-2 text-xs font-bold tracking-wide text-white drop-shadow-[0_2px_0_#131926]">
             <span>
               Stage {hud.levelNumber}/{hud.totalLevels}
@@ -148,35 +149,35 @@ export function HudOverlay({
           )}
         </div>
 
-        {/* Top-Right: Arcade Score, ARMS/BOMB, Coins, Rescues & Utility Buttons */}
-        <div className="flex items-start gap-1.5 sm:gap-2">
-          <div className="flex items-center gap-2 rounded-lg border-2 border-[#3c382e] bg-[#181713]/88 px-2.5 py-1 text-white shadow-[0_3px_0_rgba(12,10,8,0.92)] sm:gap-3 sm:px-3 sm:py-1.5">
-            <div className="hidden flex-col items-center leading-none sm:flex">
+        {/* Top-Right: Compact Score, Coins, Fullscreen, Mute & Pause (always inside viewport!) */}
+        <div className="flex shrink-0 items-start gap-1 sm:gap-1.5">
+          <div className="flex items-center gap-1.5 rounded-lg border-2 border-[#3c382e] bg-[#181713]/88 px-2 py-1 text-white shadow-[0_3px_0_rgba(12,10,8,0.92)] sm:gap-2.5 sm:px-2.5 sm:py-1.5">
+            <div className="hidden flex-col items-center leading-none lg:flex">
               <span className="text-[8px] font-extrabold tracking-widest text-amber-200/85">ARMS</span>
               <span className="font-hud-mono text-xs font-extrabold text-amber-300">
                 {WEAPONS[hud.weapon].ammoMax === -1 ? '∞' : hud.ammo[hud.weapon]}
               </span>
             </div>
-            <div className="hidden flex-col items-center leading-none sm:flex">
+            <div className="hidden flex-col items-center leading-none lg:flex">
               <span className="text-[8px] font-extrabold tracking-widest text-lime-200/85">BOMB</span>
               <span className="font-hud-mono text-xs font-extrabold text-lime-300">
                 {hud.grenades}
               </span>
             </div>
-            <div className="flex items-center gap-1">
-              <Coins className="h-3.5 w-3.5 text-amber-400 sm:h-4 sm:w-4" />
-              <span className="font-hud-mono text-xs font-bold text-amber-300 sm:text-sm">
+            <div className="flex items-center gap-0.5 sm:gap-1">
+              <Coins className="h-3 w-3 text-amber-400 sm:h-3.5 sm:w-3.5" />
+              <span className="font-hud-mono text-[10px] font-bold text-amber-300 sm:text-xs">
                 {hud.coins}
               </span>
             </div>
-            <div className="hidden items-center gap-1 md:flex">
-              <Users className="h-4 w-4 text-emerald-400" />
-              <span className="font-hud-mono text-sm font-bold text-emerald-300">
+            <div className="hidden items-center gap-1 xl:flex">
+              <Users className="h-3.5 w-3.5 text-emerald-400" />
+              <span className="font-hud-mono text-xs font-bold text-emerald-300">
                 {hud.rescues}
               </span>
             </div>
-            <div className="border-l border-amber-200/20 pl-2 text-right sm:pl-3">
-              <div className="font-hud-mono text-xs font-extrabold leading-none text-amber-100 sm:text-sm">
+            <div className="border-l border-amber-200/20 pl-1.5 text-right sm:pl-2">
+              <div className="font-hud-mono text-[10px] font-extrabold leading-none text-amber-100 sm:text-xs">
                 {hud.score.toLocaleString()}
               </div>
             </div>
@@ -184,19 +185,27 @@ export function HudOverlay({
 
           <button
             type="button"
+            onClick={onToggleFullscreen}
+            aria-label="Toggle fullscreen"
+            className="pointer-events-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#131926] bg-slate-950/82 text-slate-100 shadow-[0_3px_0_rgba(19,25,38,0.85)] transition-colors hover:bg-slate-800 sm:h-9 sm:w-9"
+          >
+            <Maximize2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          </button>
+          <button
+            type="button"
             onClick={onToggleMute}
             aria-label={hud.muted ? 'Unmute' : 'Mute'}
-            className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-lg border-2 border-[#131926] bg-slate-950/82 text-slate-100 shadow-[0_3px_0_rgba(19,25,38,0.85)] transition-colors hover:bg-slate-800 sm:h-10 sm:w-10"
+            className="pointer-events-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#131926] bg-slate-950/82 text-slate-100 shadow-[0_3px_0_rgba(19,25,38,0.85)] transition-colors hover:bg-slate-800 sm:h-9 sm:w-9"
           >
-            {hud.muted ? <VolumeX className="h-4 w-4 sm:h-5 sm:w-5" /> : <Volume2 className="h-4 w-4 sm:h-5 sm:w-5" />}
+            {hud.muted ? <VolumeX className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
           </button>
           <button
             type="button"
             onClick={onPause}
             aria-label="Pause game"
-            className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-lg border-2 border-[#131926] bg-slate-950/82 text-slate-100 shadow-[0_3px_0_rgba(19,25,38,0.85)] transition-colors hover:bg-slate-800 sm:h-10 sm:w-10"
+            className="pointer-events-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#131926] bg-slate-950/82 text-slate-100 shadow-[0_3px_0_rgba(19,25,38,0.85)] transition-colors hover:bg-slate-800 sm:h-9 sm:w-9"
           >
-            <Pause className="h-4 w-4 sm:h-5 sm:w-5" />
+            <Pause className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>
         </div>
       </div>

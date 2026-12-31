@@ -12,7 +12,7 @@ import { TitleScreen } from './components/TitleScreen';
 import { SuperCommandoEngine } from './game/engine';
 import { HudSnapshot } from './game/types';
 
-const CUSTOM_CONTROLS_KEY = 'super_commando_custom_controls_v2';
+const CUSTOM_CONTROLS_KEY = 'super_commando_custom_controls_v3';
 
 function loadCustomControls(): CustomControlPrefs {
   try {
@@ -52,11 +52,51 @@ function tryLockLandscape() {
   }
 }
 
+function tryEnterFullscreen() {
+  try {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+    };
+    const el = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void>;
+    };
+    if (!document.fullscreenElement && !doc.webkitFullscreenElement) {
+      if (typeof el.requestFullscreen === 'function') {
+        el.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions).catch(() => {});
+      } else if (typeof el.webkitRequestFullscreen === 'function') {
+        el.webkitRequestFullscreen().catch(() => {});
+      }
+    }
+  } catch {
+    // Ignore unsupported browsers
+  }
+  tryLockLandscape();
+}
+
+function toggleFullscreen() {
+  try {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void>;
+    };
+    if (document.fullscreenElement || doc.webkitFullscreenElement) {
+      if (typeof document.exitFullscreen === 'function') {
+        document.exitFullscreen().catch(() => {});
+      } else if (typeof doc.webkitExitFullscreen === 'function') {
+        doc.webkitExitFullscreen().catch(() => {});
+      }
+    } else {
+      tryEnterFullscreen();
+    }
+  } catch {
+    // Ignore unsupported browsers
+  }
+}
+
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<SuperCommandoEngine | null>(null);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
-  const [dismissRotatePrompt, setDismissRotatePrompt] = useState(false);
   const [customControls, setCustomControls] = useState<CustomControlPrefs>(loadCustomControls);
 
   const updateCustomControls = (next: CustomControlPrefs) => {
@@ -105,10 +145,11 @@ export default function App() {
           customControls={customControls}
           onChangeCustomControls={updateCustomControls}
           onStart={(levelIndex) => {
-            tryLockLandscape();
+            tryEnterFullscreen();
             engineRef.current?.startNewGame(levelIndex);
           }}
           onToggleMute={() => engineRef.current?.toggleMute()}
+          onToggleFullscreen={toggleFullscreen}
         />
       )}
 
@@ -117,6 +158,7 @@ export default function App() {
           hud={hud}
           onPause={() => engineRef.current?.pauseGame()}
           onToggleMute={() => engineRef.current?.toggleMute()}
+          onToggleFullscreen={toggleFullscreen}
           onSelectWeapon={(wId) => engineRef.current?.selectWeapon(wId)}
           onTriggerSpecial={() => engineRef.current?.triggerTouchSpecial()}
         />
@@ -155,30 +197,25 @@ export default function App() {
         />
       )}
 
-      {/* Default Landscape Prompt for Mobile & Tablet in Portrait Mode */}
-      {!dismissRotatePrompt && (
-        <div className="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-slate-950/95 p-6 text-center portrait:flex xl:hidden">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-amber-300/60 bg-amber-400/15 text-amber-300">
-            <RotateCw className="h-9 w-9 animate-spin" style={{ animationDuration: '4s' }} />
-          </div>
-          <h2 className="font-display text-3xl font-extrabold uppercase tracking-wide text-white">
-            Rotate to Landscape
-          </h2>
-          <p className="mt-2 max-w-xs text-sm text-slate-300">
-            For the best view and dual-joystick controls, rotate your phone or tablet sideways.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              tryLockLandscape();
-              setDismissRotatePrompt(true);
-            }}
-            className="mt-5 rounded-lg border-2 border-[#131926] bg-amber-400 px-5 py-2.5 font-display text-lg font-extrabold uppercase text-slate-950 shadow-[0_4px_0_#92400e] active:translate-y-0.5"
-          >
-            Continue Anyway
-          </button>
+      {/* Landscape-Only Enforcement for Mobile & Tablet in Portrait Mode */}
+      <div className="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-slate-950/98 p-6 text-center portrait:flex xl:hidden">
+        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-amber-300/60 bg-amber-400/15 text-amber-300">
+          <RotateCw className="h-9 w-9 animate-spin" style={{ animationDuration: '4s' }} />
         </div>
-      )}
+        <h2 className="font-display text-3xl font-extrabold uppercase tracking-wide text-white">
+          Landscape Mode Only
+        </h2>
+        <p className="mt-2 max-w-xs text-sm text-slate-300">
+          Please rotate your phone or tablet sideways to play in fullscreen landscape view.
+        </p>
+        <button
+          type="button"
+          onClick={tryEnterFullscreen}
+          className="mt-5 rounded-lg border-2 border-[#131926] bg-amber-400 px-5 py-2.5 font-display text-lg font-extrabold uppercase text-slate-950 shadow-[0_4px_0_#92400e] active:translate-y-0.5"
+        >
+          Fullscreen Landscape
+        </button>
+      </div>
     </div>
   );
 }

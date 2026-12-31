@@ -8,6 +8,7 @@ import {
   Hand,
   Heart,
   Map,
+  Maximize2,
   MoveHorizontal,
   Pause,
   Play,
@@ -43,6 +44,7 @@ interface TitleScreenProps {
   onChangeCustomControls: (next: CustomControlPrefs) => void;
   onStart: (levelIndex: number) => void;
   onToggleMute: () => void;
+  onToggleFullscreen: () => void;
 }
 
 function ControllerIcon({ icon }: { icon: ControllerInfo['icon'] }) {
@@ -78,6 +80,7 @@ export function TitleScreen({
   onChangeCustomControls,
   onStart,
   onToggleMute,
+  onToggleFullscreen,
 }: TitleScreenProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const [selectedLevel, setSelectedLevel] = useState(0);
@@ -122,31 +125,30 @@ export function TitleScreen({
         }}
       />
 
-      {/* Top utility strip */}
-      <div className="safe-area-hud relative z-10 flex items-center justify-between gap-3 px-4 pt-3 sm:px-6 sm:pt-4">
+      {/* Top utility strip (compact on mobile landscape so logo never clips) */}
+      <div className="safe-area-hud relative z-10 flex items-center justify-between gap-2 px-3 pt-1.5 sm:px-6 sm:pt-3">
         {/* Clean status indicators */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold uppercase tracking-wide text-slate-100 drop-shadow-[0_2px_0_rgba(0,0,0,0.8)] sm:text-xs">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-100 drop-shadow-[0_2px_0_rgba(0,0,0,0.8)] sm:text-xs">
           <span className="flex items-center gap-1 text-emerald-300">
-            <Map className="h-3.5 w-3.5" /> {TOTAL_LEVELS} Levels Available
-          </span>
-          <span aria-hidden="true" className="hidden text-slate-400 sm:inline">
-            ·
-          </span>
-          <span className="flex items-center gap-1 text-rose-300">
-            <ShieldCheck className="h-3.5 w-3.5" /> Player Health {PLAYER_HEALTH_MULTIPLIER}X (
-            {PLAYER_MAX_HP.toLocaleString()} HP)
+            <Map className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> {TOTAL_LEVELS} Levels
           </span>
           <span aria-hidden="true" className="hidden text-slate-400 md:inline">
             ·
           </span>
-          <span className="hidden items-center gap-1 text-sky-300 md:flex">
+          <span className="hidden items-center gap-1 text-rose-300 md:flex">
+            <ShieldCheck className="h-3.5 w-3.5" /> {PLAYER_HEALTH_MULTIPLIER}X ({PLAYER_MAX_HP.toLocaleString()} HP)
+          </span>
+          <span aria-hidden="true" className="hidden text-slate-400 lg:inline">
+            ·
+          </span>
+          <span className="hidden items-center gap-1 text-sky-300 lg:flex">
             <Smartphone className="h-3.5 w-3.5" /> Mobile &amp; PC Ready
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
           {highScore > 0 && (
-            <div className="hidden items-baseline gap-2 text-sm text-amber-200 sm:flex">
+            <div className="hidden items-baseline gap-2 text-sm text-amber-200 md:flex">
               <span className="text-xs font-semibold text-slate-200">Best</span>
               <span className="font-hud-mono text-base font-bold text-amber-300">
                 {highScore.toLocaleString()}
@@ -155,22 +157,30 @@ export function TitleScreen({
           )}
           <button
             type="button"
+            onClick={onToggleFullscreen}
+            aria-label="Toggle fullscreen"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/25 bg-slate-950/65 text-slate-100 transition-colors hover:bg-slate-900 sm:h-9 sm:w-9"
+          >
+            <Maximize2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
             onClick={onToggleMute}
             aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-            className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/25 bg-slate-950/65 text-slate-100 transition-colors hover:bg-slate-900"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/25 bg-slate-950/65 text-slate-100 transition-colors hover:bg-slate-900 sm:h-9 sm:w-9"
           >
-            {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+            {muted ? <VolumeX className="h-4 w-4 sm:h-5 sm:w-5" /> : <Volume2 className="h-4 w-4 sm:h-5 sm:w-5" />}
           </button>
         </div>
       </div>
 
-      {/* Main Hero Lockup + Home Scrollable Content on short mobile screens */}
-      <div className="game-scroll relative z-10 flex flex-1 items-center overflow-y-auto px-4 py-3 sm:px-10 lg:px-16">
-        <div className="w-full max-w-2xl animate-intro-in">
+      {/* Main Hero Lockup — fits 100% inside short mobile landscape screens with ZERO clipping */}
+      <div className="relative z-10 flex flex-1 items-center overflow-hidden px-3 py-1 sm:px-8 sm:py-2 lg:px-16">
+        <div className="w-full max-w-3xl animate-intro-in">
           {/* Bespoke inline SVG Title Lockup */}
           <svg
             viewBox="0 0 540 165"
-            className="mb-3 w-full max-w-[340px] drop-shadow-[0_6px_0_rgba(12,18,30,0.92)] sm:mb-4 sm:max-w-[460px]"
+            className="mb-1.5 h-[74px] w-auto max-w-[300px] drop-shadow-[0_5px_0_rgba(12,18,30,0.92)] sm:mb-2.5 sm:h-[108px] sm:max-w-[400px] lg:mb-4 lg:h-auto lg:w-full lg:max-w-[460px]"
             role="img"
             aria-label="Super Commando Adventure"
           >
@@ -244,60 +254,60 @@ export function TitleScreen({
             </text>
           </svg>
 
-          <p className="mb-4 max-w-lg text-xs font-medium leading-relaxed text-slate-100/95 sm:mb-5 sm:text-sm">
+          <p className="mb-2.5 max-w-md text-[11px] font-medium leading-snug text-slate-100/95 sm:mb-4 sm:max-w-lg sm:text-sm sm:leading-relaxed">
             Run, jump, fly your jetpack, rescue allies, and battle giant bosses across ten
             action-packed missions.
           </p>
 
-          {/* Primary Menu Buttons */}
-          <div className="mb-4 flex flex-wrap items-center gap-2.5 sm:mb-5 sm:gap-3">
+          {/* Primary Menu Buttons — single sleek row that never overflows on mobile landscape */}
+          <div className="mb-2 flex flex-wrap items-center gap-1.5 sm:mb-3 sm:gap-2.5">
             <button
               type="button"
               onClick={() => onStart(selectedLevel)}
-              className="flex items-center gap-2 rounded-lg border-2 border-[#131926] bg-amber-400 px-6 py-3 font-display text-xl font-extrabold uppercase tracking-wide text-slate-950 shadow-[0_5px_0_#92400e] transition-transform hover:-translate-y-0.5 hover:bg-amber-300 active:translate-y-0.5 active:shadow-[0_2px_0_#92400e] sm:px-7 sm:text-2xl"
+              className="flex items-center gap-1.5 rounded-lg border-2 border-[#131926] bg-amber-400 px-3.5 py-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-slate-950 shadow-[0_3px_0_#92400e] transition-transform hover:-translate-y-0.5 hover:bg-amber-300 active:translate-y-0.5 sm:gap-2 sm:px-6 sm:py-2.5 sm:text-xl lg:text-2xl"
             >
-              <Play className="h-5 w-5 fill-slate-950 sm:h-6 sm:w-6" />
+              <Play className="h-4 w-4 fill-slate-950 sm:h-5 sm:w-5" />
               Play Game
             </button>
 
             <button
               type="button"
               onClick={() => setOpenModal('levels')}
-              className="flex items-center gap-2 rounded-lg border-2 border-[#131926] bg-emerald-500 px-5 py-3 font-display text-lg font-extrabold uppercase tracking-wide text-slate-950 shadow-[0_4px_0_#065f46] transition-transform hover:-translate-y-0.5 hover:bg-emerald-400 active:translate-y-0.5 sm:text-xl"
+              className="flex items-center gap-1.5 rounded-lg border-2 border-[#131926] bg-emerald-500 px-3 py-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-slate-950 shadow-[0_3px_0_#065f46] transition-transform hover:-translate-y-0.5 hover:bg-emerald-400 active:translate-y-0.5 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-lg lg:text-xl"
             >
-              <Map className="h-5 w-5" />
-              Select Level
+              <Map className="h-4 w-4 sm:h-5 sm:w-5" />
+              Levels
             </button>
 
             <button
               type="button"
               onClick={() => setOpenModal('controls')}
-              className="flex items-center gap-2 rounded-lg border-2 border-white/25 bg-slate-950/80 px-5 py-3 font-display text-lg font-extrabold uppercase tracking-wide text-amber-200 shadow-[0_4px_0_#0b101b] transition-colors hover:bg-slate-800 sm:text-xl"
+              className="flex items-center gap-1.5 rounded-lg border-2 border-white/25 bg-slate-950/80 px-3 py-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-amber-200 shadow-[0_3px_0_#0b101b] transition-colors hover:bg-slate-800 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-lg lg:text-xl"
             >
-              <Gamepad2 className="h-5 w-5" />
-              Game Controls
+              <Gamepad2 className="h-4 w-4 sm:h-5 sm:w-5" />
+              Controls
             </button>
 
             <button
               type="button"
               onClick={() => setOpenModal('custom')}
-              className="flex items-center gap-2 rounded-lg border-2 border-sky-400/50 bg-slate-950/80 px-4 py-3 font-display text-lg font-extrabold uppercase tracking-wide text-sky-300 shadow-[0_4px_0_#0b101b] transition-colors hover:bg-slate-800 sm:text-xl"
+              className="flex items-center gap-1.5 rounded-lg border-2 border-sky-400/50 bg-slate-950/80 px-3 py-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-sky-300 shadow-[0_3px_0_#0b101b] transition-colors hover:bg-slate-800 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-lg lg:text-xl"
             >
-              <SlidersHorizontal className="h-5 w-5" />
-              Custom Controls
+              <SlidersHorizontal className="h-4 w-4 sm:h-5 sm:w-5" />
+              Custom
             </button>
           </div>
 
           {/* Current stage label (single clean indicator; full picker is in SELECT LEVEL modal) */}
-          <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-200/90 sm:text-xs">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-200/90 sm:text-xs">
             Ready: Stage {LEVEL_META[selectedLevel].number} · {LEVEL_META[selectedLevel].name} · Boss:{' '}
             <span className="text-amber-300">{LEVEL_META[selectedLevel].bossName}</span>
           </div>
         </div>
       </div>
 
-      {/* Bottom single-line quick control hint */}
-      <div className="relative z-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 px-4 pb-2.5 text-[11px] font-medium text-slate-200/90 sm:text-xs">
+      {/* Bottom keyboard control hint (desktop only so mobile landscape stays clean) */}
+      <div className="relative z-10 hidden flex-wrap items-center justify-center gap-x-3 gap-y-0.5 px-4 pb-2.5 text-xs font-medium text-slate-200/90 xl:flex">
         <span>A/D Move</span>
         <span aria-hidden="true">·</span>
         <span>Space Jump</span>

@@ -373,8 +373,10 @@ export class SuperCommandoEngine {
     this.canvas.style.width = `${cssW}px`;
     this.canvas.style.height = `${cssH}px`;
 
-    this.scale = cssH / VIRTUAL_HEIGHT;
-    this.viewH = VIRTUAL_HEIGHT;
+    // Zoom camera in on short mobile & tablet landscape screens so characters & enemies are large and readable
+    const mobileZoom = cssH < 480 ? 1.52 : cssH < 640 ? 1.28 : 1.0;
+    this.viewH = VIRTUAL_HEIGHT / mobileZoom;
+    this.scale = cssH / this.viewH;
     this.viewW = cssW / this.scale;
     this.ctx.setTransform(dpr * this.scale, 0, 0, dpr * this.scale, 0, 0);
     // High-quality anti-aliasing & texture filtering
@@ -2927,7 +2929,8 @@ export class SuperCommandoEngine {
       targetX = arenaCenter - this.viewW * 0.5;
     }
     targetX = clamp(targetX, 0, Math.max(0, this.level.width - this.viewW));
-    const targetY = clamp(p.y - this.viewH * 0.62, -160, 0);
+    const maxCamY = Math.max(0, VIRTUAL_HEIGHT - this.viewH);
+    const targetY = clamp(p.y + p.h * 0.5 - this.viewH * 0.64, -140, maxCamY);
 
     this.camX += (targetX - this.camX) * Math.min(1, dt * 7.5);
     this.camY += (targetY - this.camY) * Math.min(1, dt * 6);
