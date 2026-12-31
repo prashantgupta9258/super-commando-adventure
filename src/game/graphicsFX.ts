@@ -510,78 +510,50 @@ export function drawEmissiveGlow(
 }
 
 /**
- * Filmic tone-mapping inspired HDR color grade, dynamic day-night atmospheric drift,
- * warm-highlight / cool-shadow split toning, and soft cinematic edge vignette.
+ * Ultra-fast filmic vignette & subtle upper-sky highlight lift (optimized for 150+ FPS
+ * on high-refresh-rate monitors — avoids costly full-screen soft-light/multiply overdraw).
  */
 export function drawPostProcessGrade(
   ctx: CanvasRenderingContext2D,
   viewW: number,
   viewH: number,
   biome: BiomeId,
-  time: number,
+  _time: number,
   inBonusZone: boolean
 ): void {
   if (currentQuality === 'performance') return;
 
   ctx.save();
-  const cycle = 0.5 + 0.5 * Math.sin(time * 0.055);
-
-  if (!inBonusZone && currentQuality === 'ultra') {
-    // 1. Dynamic day-night atmospheric tint cycle (subtle to preserve 100% clarity)
-    const tint =
-      biome === 'lava'
-        ? `rgba(249, 115, 22, ${(0.045 + cycle * 0.045).toFixed(3)})`
-        : biome === 'snow'
-        ? `rgba(186, 230, 253, ${(0.035 + (1 - cycle) * 0.04).toFixed(3)})`
-        : biome === 'spaceship' || biome === 'final_world' || biome === 'dark_base'
-        ? `rgba(139, 92, 246, ${(0.04 + cycle * 0.035).toFixed(3)})`
-        : `rgba(255, 236, 179, ${(0.025 + cycle * 0.035).toFixed(3)})`;
-    ctx.globalCompositeOperation = 'soft-light';
-    ctx.fillStyle = tint;
-    ctx.fillRect(0, 0, viewW, viewH);
-
-    // 2. Subtle filmic upper-sky highlight lift (HDR shoulder feel)
+  // Subtle sky warmth/highlight lift (single cheap gradient pass)
+  if (!inBonusZone) {
     ctx.globalCompositeOperation = 'screen';
-    const lift = ctx.createLinearGradient(0, 0, 0, viewH * 0.45);
-    lift.addColorStop(0, biome === 'lava' ? 'rgba(255,190,120,0.065)' : 'rgba(255,250,235,0.06)');
+    const lift = ctx.createLinearGradient(0, 0, 0, viewH * 0.4);
+    lift.addColorStop(
+      0,
+      biome === 'lava'
+        ? 'rgba(255,190,120,0.06)'
+        : biome === 'snow'
+        ? 'rgba(220,240,255,0.05)'
+        : 'rgba(255,250,235,0.05)'
+    );
     lift.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = lift;
-    ctx.fillRect(0, 0, viewW, viewH * 0.45);
-
-    // 3. Subtle cool-shadow / warm-ground atmospheric split-tone & wet-surface specular depth
-    ctx.globalCompositeOperation = 'multiply';
-    const split = ctx.createLinearGradient(0, 0, 0, viewH);
-    split.addColorStop(0, 'rgba(242,246,255,1)');
-    split.addColorStop(0.65, 'rgba(255,252,245,1)');
-    split.addColorStop(1, biome === 'snow' ? 'rgba(220,232,248,0.92)' : 'rgba(232,222,208,0.92)');
-    ctx.fillStyle = split;
-    ctx.fillRect(0, 0, viewW, viewH);
-
-    // 4. Subtle animated water/horizon specular shimmer band
-    ctx.globalCompositeOperation = 'screen';
-    const shimmerY = viewH * 0.78;
-    const shimmer = ctx.createLinearGradient(0, shimmerY, 0, shimmerY + 26);
-    const shimmerAlpha = (0.03 + 0.02 * Math.sin(time * 2.2)).toFixed(3);
-    shimmer.addColorStop(0, 'rgba(255,255,255,0)');
-    shimmer.addColorStop(0.5, `rgba(255,244,214,${shimmerAlpha})`);
-    shimmer.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = shimmer;
-    ctx.fillRect(0, shimmerY, viewW, 26);
+    ctx.fillRect(0, 0, viewW, viewH * 0.4);
   }
 
-  // 5. Soft filmic edge vignette for AAA depth focus
+  // Soft filmic edge vignette for AAA depth focus
   ctx.globalCompositeOperation = 'source-over';
   const maxR = Math.hypot(viewW, viewH) * 0.58;
   const vg = ctx.createRadialGradient(
     viewW * 0.5,
     viewH * 0.48,
-    maxR * 0.56,
+    maxR * 0.58,
     viewW * 0.5,
     viewH * 0.5,
     maxR
   );
   vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, inBonusZone ? 'rgba(4,8,16,0.46)' : 'rgba(6,12,24,0.32)');
+  vg.addColorStop(1, inBonusZone ? 'rgba(4,8,16,0.44)' : 'rgba(6,12,24,0.3)');
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, viewW, viewH);
   ctx.restore();

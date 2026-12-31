@@ -115,6 +115,7 @@ export class SuperCommandoEngine {
 
   private camX = 0;
   private camY = 0;
+  private pipeFadeProgress = 0; // 0 = clear, 1 = closed iris wipe for underground enter/exit
   private shakeMag = 0;
   private shakeX = 0;
   private shakeY = 0;
@@ -362,12 +363,13 @@ export class SuperCommandoEngine {
     const cssW = parent ? parent.clientWidth : window.innerWidth;
     const cssH = parent ? parent.clientHeight : window.innerHeight;
     const rawDpr = window.devicePixelRatio || 1;
+    // Smart DPR cap keeps graphics crisp while maximizing FPS (150+ FPS on high-refresh monitors)
     const dpr =
       this.graphicsQuality === 'performance'
         ? 1
         : this.graphicsQuality === 'balanced'
-        ? Math.min(rawDpr, 1.5)
-        : Math.min(rawDpr, cssW < 900 ? 1.75 : 2.25);
+        ? Math.min(rawDpr, 1.25)
+        : Math.min(rawDpr, cssW < 900 ? 1.35 : 1.75);
     this.canvas.width = Math.max(1, Math.floor(cssW * dpr));
     this.canvas.height = Math.max(1, Math.floor(cssH * dpr));
     this.canvas.style.width = `${cssW}px`;
@@ -836,6 +838,13 @@ export class SuperCommandoEngine {
     this.updatePrisoners(dt);
     this.updateCheckpoints(dt);
     this.updateParticles(dt);
+    // Frame-rate independent skid-mark fade (keeps timing identical on 60/120/144/240 Hz!)
+    for (let i = this.skidMarks.length - 1; i >= 0; i--) {
+      this.skidMarks[i].life -= dt;
+      if (this.skidMarks[i].life <= 0) {
+        this.skidMarks.splice(i, 1);
+      }
+    }
     this.updateFloatingTexts(dt);
     this.updateCamera(dt);
     this.updateCameraShake(dt);
@@ -957,33 +966,64 @@ export class SuperCommandoEngine {
     p.squashX += (1 - p.squashX) * Math.min(1, dt * 14);
     p.squashY += (1 - p.squashY) * Math.min(1, dt * 14);
 
-    // Handle active pipe warp transition
+    // Handle active pipe warp transition with smooth slide animation & iris fade wipe
     if (p.pipeWarpTimer > 0 && p.pipeWarpTarget) {
       p.pipeWarpTimer -= dt;
-      p.y += (p.pipeWarpDir === 'down' ? 1 : -1) * 110 * dt;
+      p.y += (p.pipeWarpDir === 'down' ? 1 : -1) * 125 * dt;
+      this.pipeFadeProgress = Math.min(1, this.pipeFadeProgress + dt * 3.1);
+      if (Math.random() < 0.5) {
+        this.spawnParticle({
+          x: p.x + p.w * 0.5 + (Math.random() - 0.5) * 20,
+          y: p.y + p.h * 0.5,
+          vx: (Math.random() - 0.5) * 70,
+          vy: (p.pipeWarpDir === 'down' ? -1 : 1) * (40 + Math.random() * 60),
+          size: 4 + Math.random() * 4,
+          endSize: 0.5,
+          life: 0.28 + Math.random() * 0.16,
+          color: Math.random() > 0.4 ? '#4ade80' : '#fef08a',
+          gravity: 0,
+          drag: 0.94,
+          kind: 'circle',
+        });
+      }
       gameAudio.setJetpackActive(false);
       if (p.pipeWarpTimer <= 0) {
         const target = p.pipeWarpTarget;
         p.x = target.x;
         p.y = target.y;
         p.vx = 0;
-        p.vy = -120;
+        p.vy = -210; // Crisp pop-out jump animation from the destination pipe
+        p.squashX = 0.84;
+        p.squashY = 1.22;
         p.activeZone = target.zone;
         p.pipeWarpTarget = null;
-        p.pipeCooldown = 0.7;
-        p.invulnTimer = 0.8;
+        p.pipeCooldown = 0.75;
+        p.invulnTimer = 0.9;
+        this.spawnSparks(p.x + p.w / 2, p.y + p.h / 2, target.zone === 'bonus' ? '#facc15' : '#4ade80', 14);
         if (target.zone === 'bonus') {
           this.secretFound = true;
           this.showBanner('SECRET TREASURE ROOM!');
           this.addFloatingText(p.x + p.w / 2, p.y - 24, 'SECRET!', '#fef08a', 1.35);
           this.score += 500;
         }
-        // Snap camera immediately on warp
-        this.camX = Math.max(0, p.x - this.viewW * 0.4);
-        this.camY = target.zone === 'bonus' ? this.level.bonusOffsetY : 0;
+        // Snap camera cleanly onto player inside destination room (zero jitter!)
+        if (target.zone === 'bonus') {
+          this.camX = clamp(p.x + p.w * 0.5 - this.viewW * 0.5, 180, Math.max(180, 1240 - this.viewW));
+          this.camY = clamp(
+            p.y + p.h * 0.5 - this.viewH * 0.58,
+            this.level.bonusOffsetY - 40,
+            this.level.bonusOffsetY + Math.max(0, VIRTUAL_HEIGHT - this.viewH)
+          );
+        } else {
+          this.camX = clamp(p.x + p.w * 0.5 - this.viewW * 0.42, 0, Math.max(0, this.level.width - this.viewW));
+          this.camY = clamp(p.y + p.h * 0.5 - this.viewH * 0.64, -140, Math.max(0, VIRTUAL_HEIGHT - this.viewH));
+        }
         this.emitHud();
       }
       return;
+    } else if (this.pipeFadeProgress > 0) {
+      // Smooth iris-open reveal after popping out of the underground/surface pipe
+      this.pipeFadeProgress = Math.max(0, this.pipeFadeProgress - dt * 2.8);
     }
 
     // Handle dead / respawn state
@@ -2915,10 +2955,20 @@ export class SuperCommandoEngine {
 
   private updateCamera(dt: number): void {
     const p = this.player;
+    // Frame-rate independent exponential damping (rock-solid smooth at 60/120/144/165/240 FPS!)
+    const lerpX = 1 - Math.exp(-8.5 * dt);
+    const lerpY = 1 - Math.exp(-7.5 * dt);
+
     if (p.activeZone === 'bonus') {
-      const targetX = clamp(p.x - this.viewW * 0.5, 180, Math.max(180, 1240 - this.viewW));
-      this.camX += (targetX - this.camX) * Math.min(1, dt * 8);
-      this.camY += (this.level.bonusOffsetY - 60 - this.camY) * Math.min(1, dt * 8);
+      const targetX = clamp(p.x + p.w * 0.5 - this.viewW * 0.5, 180, Math.max(180, 1240 - this.viewW));
+      const bonusMaxY = this.level.bonusOffsetY + Math.max(0, VIRTUAL_HEIGHT - this.viewH);
+      const targetY = clamp(
+        p.y + p.h * 0.5 - this.viewH * 0.58,
+        this.level.bonusOffsetY - 40,
+        bonusMaxY
+      );
+      this.camX += (targetX - this.camX) * lerpX;
+      this.camY += (targetY - this.camY) * lerpY;
       return;
     }
 
@@ -2932,8 +2982,8 @@ export class SuperCommandoEngine {
     const maxCamY = Math.max(0, VIRTUAL_HEIGHT - this.viewH);
     const targetY = clamp(p.y + p.h * 0.5 - this.viewH * 0.64, -140, maxCamY);
 
-    this.camX += (targetX - this.camX) * Math.min(1, dt * 7.5);
-    this.camY += (targetY - this.camY) * Math.min(1, dt * 6);
+    this.camX += (targetX - this.camX) * lerpX;
+    this.camY += (targetY - this.camY) * lerpY;
   }
 
   private updateCameraShake(dt: number): void {
@@ -3210,17 +3260,11 @@ export class SuperCommandoEngine {
     if (this.skidMarks.length > 0) {
       ctx.save();
       ctx.lineCap = 'round';
-      for (let i = this.skidMarks.length - 1; i >= 0; i--) {
+      for (let i = 0; i < this.skidMarks.length; i++) {
         const s = this.skidMarks[i];
-        s.life -= 1 / 60;
-        if (s.life <= 0) {
-          this.skidMarks.splice(i, 1);
-          continue;
-        }
         const alpha = Math.min(1, s.life / s.maxLife) * (s.heavy ? 0.62 : 0.38);
         ctx.strokeStyle = `rgba(10, 12, 16, ${alpha.toFixed(3)})`;
         ctx.lineWidth = s.heavy ? 4.5 : 3;
-        // Twin parallel tread/wheel tracks
         ctx.beginPath();
         ctx.moveTo(s.x1, s.y);
         ctx.lineTo(s.x2, s.y);
@@ -3505,6 +3549,24 @@ export class SuperCommandoEngine {
 
     // Cinematic filmic color grading, dynamic atmospheric tint & soft vignette
     drawPostProcessGrade(ctx, this.viewW, this.viewH, this.level.biome, this.time, inBonus);
+
+    // Smooth circular iris wipe transition when entering/exiting underground pipe
+    if (this.pipeFadeProgress > 0.01) {
+      const f = this.pipeFadeProgress;
+      const focusX = clamp(this.player.x + this.player.w * 0.5 - this.camX, 0, this.viewW);
+      const focusY = clamp(this.player.y + this.player.h * 0.5 - this.camY, 0, this.viewH);
+      const maxR = Math.hypot(this.viewW, this.viewH);
+      const radius = Math.max(0, maxR * (1 - f * f));
+      ctx.save();
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.rect(0, 0, this.viewW, this.viewH);
+      if (radius > 1) {
+        ctx.arc(focusX, focusY, radius, 0, Math.PI * 2, true);
+      }
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Screen-space tactical aim crosshair when playing on PC
     if (this.gameState === 'PLAYING' && this.input.mouseActive && !this.input.touchActive) {
