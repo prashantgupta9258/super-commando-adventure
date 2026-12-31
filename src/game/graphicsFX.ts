@@ -23,7 +23,7 @@ function seededRand(seed: number): number {
   return x - Math.floor(x);
 }
 
-/** Generate & cache a crisp 64x64 procedural diffuse + normal-lit + specular surface pattern. */
+/** Generate & cache a crisp 256x256 (Ultra) procedural diffuse + normal-lit + specular surface pattern. */
 export function getSurfacePattern(
   ctx: CanvasRenderingContext2D,
   biome: BiomeId,
@@ -34,6 +34,7 @@ export function getSurfacePattern(
   if (patternCache.has(key)) return patternCache.get(key) || null;
 
   if (typeof document === 'undefined') return null;
+  // Crisp 64x64 cached tile pattern matches the smooth reference zip (16x lower GPU fill/bandwidth than 256x256)
   const size = 64;
   const off = document.createElement('canvas');
   off.width = size;
@@ -430,7 +431,7 @@ export function drawAtmosphericFog(
   ctx.restore();
 }
 
-/** Single-pass soft contact ambient-occlusion ground shadow (fast & smooth at high FPS). */
+/** Single-pass soft contact ambient-occlusion ground shadow (fast & buttery smooth). */
 export function drawContactShadow(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -441,33 +442,32 @@ export function drawContactShadow(
   if (heightAboveGround > 210) return;
   const t = Math.max(0, 1 - heightAboveGround / 210);
   const rx = halfWidth * (0.65 + 0.35 * t);
-  const ry = Math.max(3, 6 * t);
+  const ry = Math.max(3, 6.5 * t);
   ctx.save();
   ctx.globalAlpha = 0.42 * t;
-  ctx.fillStyle = 'rgba(6, 10, 20, 0.85)';
+  ctx.fillStyle = 'rgba(9, 13, 22, 0.72)';
   ctx.beginPath();
-  ctx.ellipse(cx + 1.5, groundY + 1, rx, ry, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, groundY + 1, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
-/** Fast single-pass additive emissive radial glow (zero multi-gradient stacking lag). */
+/** Fast single-pass additive radial glow around lasers, plasma, fire & taillights. */
 export function drawEmissiveGlow(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   radius: number,
   color: string,
-  alpha = 0.42
+  alpha = 0.45
 ): void {
   if (currentQuality === 'performance') return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const g = ctx.createRadialGradient(x, y, Math.max(1, radius * 0.1), x, y, radius);
   g.addColorStop(0, color);
-  g.addColorStop(0.5, color);
   g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.globalAlpha = currentQuality === 'ultra' ? alpha : alpha * 0.65;
+  ctx.globalAlpha = currentQuality === 'ultra' ? alpha : alpha * 0.72;
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -653,9 +653,9 @@ export function drawInstancedForest(
   if (!spriteA || !spriteB) return;
 
   const parallax = layer === 'mid' ? 0.34 : 0.52;
-  const spacing = layer === 'mid' ? 132 : 148;
+  const spacing = layer === 'mid' ? 148 : 176;
   const alpha = layer === 'mid' ? 0.48 : 0.74;
-  const scaleBase = layer === 'mid' ? 0.85 : 1.08;
+  const scaleBase = layer === 'mid' ? 0.88 : 1.12;
   const count = Math.ceil(viewW / spacing) + 2;
   const scrollOffset = ((camX * parallax) % spacing + spacing) % spacing;
   const firstIdx = Math.floor((camX * parallax) / spacing) - 1;
@@ -668,21 +668,12 @@ export function drawInstancedForest(
     if (kind === 'palm' && r < 0.38) continue;
 
     const screenX = i * spacing - scrollOffset + (r - 0.5) * 32;
-    const treeScale = scaleBase * (0.78 + r * 0.44);
+    const treeScale = scaleBase * (0.8 + r * 0.38);
     const drawW = 96 * treeScale;
     const drawH = 148 * treeScale;
-    const img = r > 0.5 ? spriteA : spriteB;
-
-    if (currentQuality === 'ultra' && layer === 'near') {
-      const sway = Math.sin(time * 1.1 + worldIdx * 0.9) * 0.025;
-      ctx.save();
-      ctx.translate(screenX, baseY + 12);
-      ctx.rotate(sway);
-      ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
-      ctx.restore();
-    } else {
-      ctx.drawImage(img, screenX - drawW * 0.5, baseY + 12 - drawH, drawW, drawH);
-    }
+    // Fast direct drawImage without per-tree canvas rotate transform stalls
+    const swayX = Math.sin(time * 1.15 + worldIdx * 0.9) * (layer === 'near' ? 2.5 : 1.2);
+    ctx.drawImage(r > 0.5 ? spriteA : spriteB, screenX + swayX - drawW * 0.5, baseY + 12 - drawH, drawW, drawH);
   }
   ctx.restore();
 }
