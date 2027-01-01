@@ -166,6 +166,9 @@ export class SuperCommandoEngine {
   private keydownHandler: (e: KeyboardEvent) => void;
   private keyupHandler: (e: KeyboardEvent) => void;
   private blurHandler: () => void;
+  private focusHandler: () => void;
+  private visibilityHandler: () => void;
+  private pageHideHandler: () => void;
   private resizeHandler: () => void;
   private mouseMoveHandler: (e: MouseEvent) => void;
   private mouseDownHandler: (e: MouseEvent) => void;
@@ -214,7 +217,27 @@ export class SuperCommandoEngine {
 
     this.keydownHandler = this.handleKeyDown.bind(this);
     this.keyupHandler = this.handleKeyUp.bind(this);
-    this.blurHandler = this.clearHeldInputs.bind(this);
+    this.blurHandler = () => {
+      this.clearHeldInputs();
+      gameAudio.suspendForBackground();
+    };
+    this.focusHandler = () => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        gameAudio.resumeFromBackground(this.gameState === 'PLAYING');
+      }
+    };
+    this.visibilityHandler = () => {
+      if (document.hidden) {
+        this.clearHeldInputs();
+        gameAudio.suspendForBackground();
+      } else {
+        gameAudio.resumeFromBackground(this.gameState === 'PLAYING');
+      }
+    };
+    this.pageHideHandler = () => {
+      this.clearHeldInputs();
+      gameAudio.suspendForBackground();
+    };
     this.resizeHandler = this.resize.bind(this);
     this.mouseMoveHandler = this.handleMouseMove.bind(this);
     this.mouseDownHandler = this.handleMouseDown.bind(this);
@@ -333,6 +356,9 @@ export class SuperCommandoEngine {
     window.addEventListener('keydown', this.keydownHandler, { passive: false });
     window.addEventListener('keyup', this.keyupHandler);
     window.addEventListener('blur', this.blurHandler);
+    window.addEventListener('focus', this.focusHandler);
+    window.addEventListener('pagehide', this.pageHideHandler);
+    document.addEventListener('visibilitychange', this.visibilityHandler);
     window.addEventListener('resize', this.resizeHandler);
     this.canvas.addEventListener('mousemove', this.mouseMoveHandler);
     this.canvas.addEventListener('mousedown', this.mouseDownHandler);
@@ -350,6 +376,9 @@ export class SuperCommandoEngine {
     window.removeEventListener('keydown', this.keydownHandler);
     window.removeEventListener('keyup', this.keyupHandler);
     window.removeEventListener('blur', this.blurHandler);
+    window.removeEventListener('focus', this.focusHandler);
+    window.removeEventListener('pagehide', this.pageHideHandler);
+    document.removeEventListener('visibilitychange', this.visibilityHandler);
     window.removeEventListener('resize', this.resizeHandler);
     this.canvas.removeEventListener('mousemove', this.mouseMoveHandler);
     this.canvas.removeEventListener('mousedown', this.mouseDownHandler);
@@ -1617,8 +1646,8 @@ export class SuperCommandoEngine {
       drag: 1,
       kind: 'ring',
     });
-    this.addShake(14);
-    this.hitstopTimer = Math.max(this.hitstopTimer, 0.06);
+      this.addShake(14);
+      // Smooth continuous combat without jarring freeze-frames
     this.showBanner('HYPER NOVA!');
     this.addFloatingText(cx, p.y - 30, 'ULTIMATE!', '#fde047', 1.6);
 
@@ -2633,8 +2662,7 @@ export class SuperCommandoEngine {
     fromPlayer: boolean
   ): void {
     this.spawnExplosion(x, y, radius, '#f97316', true);
-    // No camera vibration on bomb/rocket blasts
-    this.hitstopTimer = Math.max(this.hitstopTimer, 0.025);
+    // Zero hitstop freeze on explosions/shooting for silky-smooth nonstop combat
     gameAudio.playExplosion(radius > 110);
 
     // Damage props (chain reaction barrels!)
@@ -2725,8 +2753,6 @@ export class SuperCommandoEngine {
 
     if (e.kind === 'tank' || e.kind === 'robot') {
       this.spawnExplosion(cx, cy, e.kind === 'tank' ? 85 : 62, '#f97316', true);
-      this.addShake(e.kind === 'tank' ? 9 : 5.5);
-      this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
       gameAudio.playExplosion(e.kind === 'tank');
     } else {
       this.spawnExplosion(cx, cy, 38, '#fb923c', false);

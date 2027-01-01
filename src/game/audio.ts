@@ -15,6 +15,8 @@ class GameAudio {
   private currentBiome: BiomeId = 'jungle';
   private musicPlaying = false;
   private musicPaused = false;
+  private backgroundSuspended = false;
+  private lastShootSfxMs = 0;
   private bossMode = false;
 
   unlock(): void {
@@ -107,7 +109,14 @@ class GameAudio {
     this.musicStep = 0;
     const tick = () => {
       if (!this.musicPlaying) return;
-      if (this.ctx && this.ctx.state === 'running' && !this.muted && !this.musicPaused) {
+      if (
+        this.ctx &&
+        this.ctx.state === 'running' &&
+        !this.muted &&
+        !this.musicPaused &&
+        !this.backgroundSuspended &&
+        (typeof document === 'undefined' || !document.hidden)
+      ) {
         this.playMusicStep();
       }
       // 16th-note grid tempos: steady heroic mission march (~122-144 BPM feel)
@@ -128,6 +137,30 @@ class GameAudio {
     this.setJetpackActive(false);
     if (this.musicGain && this.ctx) {
       this.musicGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  /** Immediately silence and suspend Web Audio when phone locks, app switches, or tab hides. */
+  suspendForBackground(): void {
+    this.backgroundSuspended = true;
+    this.setJetpackActive(false);
+    if (this.musicGain && this.ctx) {
+      this.musicGain.gain.setValueAtTime(0, this.ctx.currentTime);
+    }
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  /** Restore Web Audio when returning to the active foreground tab/app. */
+  resumeFromBackground(shouldResumeMusic: boolean): void {
+    this.backgroundSuspended = false;
+    if (this.muted) return;
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    if (shouldResumeMusic && !this.musicPaused && this.musicGain && this.ctx) {
+      this.musicGain.gain.setTargetAtTime(0.24, this.ctx.currentTime, 0.04);
     }
   }
 
@@ -630,7 +663,12 @@ class GameAudio {
   }
 
   playShoot(weapon: WeaponId): void {
-    if (!this.ctx || this.muted) return;
+    if (!this.ctx || this.muted || this.backgroundSuspended) return;
+    // Throttle rapid-fire audio node creation so shooting never stutters on mobile CPUs
+    const nowMs = performance.now();
+    const minGap = weapon === 'machine_gun' ? 88 : 55;
+    if (nowMs - this.lastShootSfxMs < minGap) return;
+    this.lastShootSfxMs = nowMs;
     switch (weapon) {
       case 'pistol':
         this.playTone(540, 140, 0.08, 'square', 0.22);
