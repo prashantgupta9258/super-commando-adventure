@@ -9,8 +9,8 @@ export const PLAYER_MAX_HP = PLAYER_BASE_HP * PLAYER_HEALTH_MULTIPLIER; // 1000
 export const MEDKIT_HEAL_AMOUNT = 200;
 export const CHECKPOINT_HEAL_AMOUNT = 150;
 export const SPECIAL_ULTIMATE_COOLDOWN = 8.5;
-export const STARTING_GRENADES = 20;
-export const MAX_GRENADES = 40;
+export const STARTING_GRENADES = 30;
+export const MAX_GRENADES = 30;
 
 export const TOTAL_LEVELS = 10;
 

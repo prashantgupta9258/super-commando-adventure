@@ -97,7 +97,7 @@ export function HudOverlay({
 
           {/* Lives, 10X HP label & Active Buffs */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0 text-[9px] font-bold sm:text-[10px]">
-            <span className="font-hud-mono text-rose-300">LIVES ∞</span>
+            <span className="font-hud-mono text-rose-300">LIVES ×{hud.lives}</span>
             <span className="font-hud-mono hidden text-emerald-300 md:inline">10× HP</span>
             {hud.shieldActive && (
               <span className="flex items-center gap-0.5 text-sky-300">

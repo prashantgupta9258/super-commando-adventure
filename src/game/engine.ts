@@ -313,7 +313,7 @@ export class SuperCommandoEngine {
       hp: PLAYER_MAX_HP,
       maxHp: PLAYER_MAX_HP,
       displayHp: PLAYER_MAX_HP,
-      lives: resetArsenal || !prev ? 3 : Math.max(3, prev.lives),
+      lives: resetArsenal || !prev ? 10 : Math.max(1, prev.lives),
       fuel: 100,
       maxFuel: 100,
       jetpacking: false,
@@ -604,7 +604,7 @@ export class SuperCommandoEngine {
       this.player.hp = this.player.maxHp;
       this.player.displayHp = this.player.maxHp;
       this.player.damageFlashTimer = 0;
-      this.player.lives = 3;
+      this.player.lives = 10;
       this.player.fuel = this.player.maxFuel;
       this.player.dead = false;
       this.player.invulnTimer = 1.6;
@@ -1060,21 +1060,44 @@ export class SuperCommandoEngine {
       gameAudio.setJetpackActive(false);
       p.respawnTimer -= dt;
       if (p.respawnTimer <= 0) {
-        // Unlimited player lives: always respawn at checkpoint with full HP
-        p.dead = false;
-        p.hp = p.maxHp;
-        p.displayHp = p.maxHp;
-        p.damageFlashTimer = 0;
-        p.fuel = p.maxFuel;
-        p.x = this.checkpointX;
-        p.y = this.checkpointY;
-        p.vx = 0;
-        p.vy = 0;
-        p.activeZone = 'main';
-        p.invulnTimer = 2.2;
-        this.camY = 0;
-        this.spawnExplosion(p.x + p.w / 2, p.y + p.h / 2, 42, '#38bdf8', false);
-        this.emitHud();
+        if (p.lives > 0) {
+          // Clean player reset on respawn: full HP, fuel, max 30 bombs, cleared cooldowns & buffs
+          p.dead = false;
+          p.hp = p.maxHp;
+          p.displayHp = p.maxHp;
+          p.damageFlashTimer = 0;
+          p.fuel = p.maxFuel;
+          p.grenades = STARTING_GRENADES;
+          p.fireCooldown = 0;
+          p.specialCooldown = 0;
+          p.cooldowns = {
+            pistol: 0,
+            machine_gun: 0,
+            shotgun: 0,
+            laser: 0,
+            rocket: 0,
+            plasma_blast: 0,
+            fireball: 0,
+            missile: 0,
+            ultimate: 0,
+          };
+          p.shieldTimer = 0;
+          p.powerBoostTimer = 0;
+          p.x = this.checkpointX;
+          p.y = this.checkpointY;
+          p.vx = 0;
+          p.vy = 0;
+          p.activeZone = 'main';
+          p.invulnTimer = 2.2;
+          this.camY = 0;
+          this.spawnExplosion(p.x + p.w / 2, p.y + p.h / 2, 42, '#38bdf8', false);
+          this.emitHud();
+        } else {
+          this.gameState = 'GAME_OVER';
+          this.persistHighScore();
+          gameAudio.playGameOver();
+          this.emitHud();
+        }
       }
       return;
     }
@@ -1912,16 +1935,17 @@ export class SuperCommandoEngine {
               const ang = Math.atan2(dy, dx);
               const shotDmg = Math.max(55, Math.round(e.damageValue * 0.85));
               if (e.kind === 'soldier') {
-                this.spawnEnemyProjectile(ex + e.facing * 18, ey - 2, e.facing === 1 ? 0 : Math.PI, 420, shotDmg, 'enemy_bullet', '#fbbf24');
-                e.attackCooldown = 1.8;
+                // Enemy soldier actively tracks & shoots directly at player
+                this.spawnEnemyProjectile(ex + e.facing * 18, ey - 2, ang, 430, shotDmg, 'enemy_bullet', '#fbbf24');
+                e.attackCooldown = 1.75;
               } else if (e.kind === 'heavy_trooper') {
-                // 3-round fan burst
+                // 3-round fan burst aimed at player
                 for (let k = -1; k <= 1; k++) {
                   this.spawnEnemyProjectile(ex + e.facing * 22, ey - 4, ang + k * 0.14, 440, shotDmg, 'enemy_bullet', '#fb923c');
                 }
                 e.attackCooldown = 2.05;
               } else if (e.kind === 'flame_bot') {
-                // Twin scorching fireballs
+                // Twin scorching fireballs aimed at player
                 this.spawnEnemyProjectile(ex + e.facing * 22, ey - 4, ang - 0.11, 390, shotDmg, 'fireball', '#fb923c');
                 this.spawnEnemyProjectile(ex + e.facing * 22, ey - 4, ang + 0.11, 390, shotDmg, 'fireball', '#facc15');
                 e.attackCooldown = 1.9;
@@ -1930,9 +1954,10 @@ export class SuperCommandoEngine {
                 this.spawnEnemyProjectile(ex + e.facing * 24, ey - 6, ang + 0.08, 440, shotDmg, 'plasma', '#f43f5e');
                 e.attackCooldown = 2.05;
               } else if (e.kind === 'tank') {
-                this.spawnEnemyProjectile(ex + e.facing * 44, ey - 16, e.facing === 1 ? -0.18 : Math.PI + 0.18, 470, e.damageValue, 'mortar', '#fb923c', 480);
-                this.addShake(3);
-                e.attackCooldown = 2.5;
+                // Tank tracks player with compensated mortar arc
+                const tankAng = Math.atan2(dy - Math.min(90, Math.abs(dx) * 0.18), dx);
+                this.spawnEnemyProjectile(ex + e.facing * 44, ey - 16, tankAng, 490, e.damageValue, 'mortar', '#fb923c', 480);
+                e.attackCooldown = 2.4;
               }
               e.state = 'patrol';
             }
@@ -2466,10 +2491,10 @@ export class SuperCommandoEngine {
         h: pr.radius * 2,
       };
 
-      // Check solid platform / block collision
+      // Check solid platform / one-way deck / block / warp pipe collision so bullets never pass through objects!
       let hitSolid = false;
       for (const pl of platforms) {
-        if (pl.broken || pl.oneWay) continue;
+        if (pl.broken) continue;
         if (rectsOverlap(prRect, pl)) {
           hitSolid = true;
           break;
@@ -2479,6 +2504,26 @@ export class SuperCommandoEngine {
         for (const bl of blocks) {
           if (bl.broken) continue;
           if (rectsOverlap(prRect, bl)) {
+            hitSolid = true;
+            break;
+          }
+        }
+      }
+      if (!hitSolid) {
+        for (const pi of this.level.pipes) {
+          const pipeOnMain = !pi.isBonusExit;
+          if ((this.player.activeZone === 'main') !== pipeOnMain) continue;
+          if (rectsOverlap(prRect, pi)) {
+            hitSolid = true;
+            break;
+          }
+        }
+      }
+      if (!hitSolid && !pr.fromPlayer) {
+        // Enemy bullets are also blocked by cover crates & barrels
+        for (const prop of props) {
+          if (prop.kind === 'chest') continue;
+          if (rectsOverlap(prRect, prop)) {
             hitSolid = true;
             break;
           }
@@ -2827,13 +2872,12 @@ export class SuperCommandoEngine {
     if (p.dead) return;
     p.dead = true;
     p.hp = 0;
-    // Unlimited lives: never decrement lives below infinity
+    p.lives = Math.max(0, p.lives - 1);
     p.respawnTimer = 1.25;
     p.jetpacking = false;
     gameAudio.setJetpackActive(false);
     this.spawnExplosion(p.x + p.w / 2, p.y + p.h / 2, 56, '#ef4444', true);
     gameAudio.playExplosion(false);
-    this.addShake(10);
     this.emitHud();
   }
 
