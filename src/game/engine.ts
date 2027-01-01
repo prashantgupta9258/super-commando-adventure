@@ -3045,8 +3045,11 @@ export class SuperCommandoEngine {
     }
   }
 
-  private addShake(mag: number): void {
-    this.shakeMag = Math.min(16, Math.max(this.shakeMag, mag));
+  private addShake(_mag: number): void {
+    // Camera vibration completely disabled for smooth gunplay (player & enemies)
+    this.shakeMag = 0;
+    this.shakeX = 0;
+    this.shakeY = 0;
   }
 
   private showBanner(text: string): void {
